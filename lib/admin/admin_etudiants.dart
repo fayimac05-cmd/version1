@@ -357,48 +357,8 @@ class _AdminEtudiantsState extends State<AdminEtudiants>
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => _inscrireEtudiant(),
-                      child: Container(
-                        margin: const EdgeInsets.only(left: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AdminTheme.iconBgAlt,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AdminTheme.iconBgAlt.withValues(
-                                alpha: 0.3,
-                              ),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.person_add_rounded,
-                              color: AdminTheme.iconFgAlt,
-                              size: 16,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Inscrire',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    // L'inscription d'un nouvel étudiant se fait maintenant dans l'espace Finance.
+                    const SizedBox.shrink(),
                   ],
                 ),
                 const SizedBox(height: 14),

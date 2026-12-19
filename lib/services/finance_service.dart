@@ -67,6 +67,24 @@ class FinanceService {
   static Map<String, String> _q(Map<String, String?> m) =>
       {for (final e in m.entries) if (e.value != null && e.value!.isNotEmpty) e.key: e.value!};
 
+  // ── Inscription d'un étudiant par la Finance ───────────────
+  static Future<Map<String, dynamic>> optionsInscription() => _appel('GET', '/inscription/options');
+  static Future<Map<String, dynamic>> fraisInscription(String filiereId, String? niveau, {String? annee}) =>
+      _appel('GET', '/inscription/frais', requete: _q({'filiere_id': filiereId, 'niveau': niveau, 'annee': annee}));
+  static Future<Map<String, dynamic>> inscrireAvecPaiement(Map<String, dynamic> etudiant, Map<String, dynamic> paiement) =>
+      _appel('POST', '/inscription', corps: {'etudiant': etudiant, 'paiement': paiement});
+
+  static Future<Map<String, dynamic>> inscriptionsResume(String? annee) =>
+      _appel('GET', '/inscriptions/resume', requete: _q({'annee': annee}));
+  static Future<Map<String, dynamic>> inscriptions({String? annee, String? type, String? q}) =>
+      _appel('GET', '/inscriptions', requete: _q({'annee': annee, 'type': type, 'q': q}));
+  static Future<Map<String, dynamic>> reinscriptions({String statut = 'attente'}) =>
+      _appel('GET', '/reinscriptions', requete: {'statut': statut});
+  static Future<Map<String, dynamic>> validerReinscription(dynamic id, Map<String, dynamic> corps) =>
+      _appel('POST', '/reinscriptions/$id/valider', corps: corps);
+  static Future<Map<String, dynamic>> refuserReinscription(dynamic id, String motif) =>
+      _appel('POST', '/reinscriptions/$id/refuser', corps: {'motif': motif});
+
   // ── Administration ──────────────────────────────────────────
   static Future<Map<String, dynamic>> rapport(String? annee) =>
       _appel('GET', '/rapport', requete: _q({'annee': annee}));
