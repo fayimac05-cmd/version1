@@ -97,6 +97,9 @@ class FinanceService {
       _appel('PUT', '/grilles/$id', corps: g);
   static Future<Map<String, dynamic>> supprimerGrille(dynamic id) =>
       _appel('DELETE', '/grilles/$id');
+  static Future<Map<String, dynamic>> fraisReinscription() => _appel('GET', '/frais-reinscription');
+  static Future<Map<String, dynamic>> enregistrerFraisReinscription(List<Map<String, dynamic>> frais) =>
+      _appel('PUT', '/frais-reinscription', corps: {'frais': frais});
   static Future<Map<String, dynamic>> dupliquerAnnee(String de, String vers) =>
       _appel('POST', '/grilles/dupliquer', corps: {'de': de, 'vers': vers});
 
