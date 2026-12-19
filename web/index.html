@@ -39,6 +39,10 @@
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
         appId: "1d27fa01-4cdf-4ea7-8c47-1af912cc740b",
+        // Le service worker d'OneSignal a sa propre zone, pour ne pas remplacer celui de Flutter
+        // (deux workers sur la meme zone se remplacaient et bloquaient le demarrage).
+        serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js",
+        serviceWorkerParam: { scope: "/push/onesignal/" },
         allowLocalhostAsSecureOrigin: true,
         notifyButton: {
           enable: true,
@@ -244,7 +248,7 @@
         if (retire) return;
         afficherAide();
         var tx = document.getElementById('sh-aide-texte');
-        if (tx) tx.innerHTML = 'Le chargement est anormalement long.<br>Vérifiez votre connexion internet (idéalement en Wi-Fi), puis réessayez.';
+        if (tx) tx.innerHTML = 'Le chargement est long : votre connexion est peut-être lente.<br>Patientez encore un peu. Si rien ne change, touchez « Réessayer ».';
         afficherActions();
       }, 120000);
 
@@ -261,27 +265,40 @@
       window.addEventListener('online', function () { if (!retire) location.reload(); });
 
       // « Réessayer » : simple rechargement (conserve ce qui est déjà téléchargé).
+      // Recharge via une adresse differente (?r=...) : l'ancien service worker ne peut pas
+      // renvoyer la page bloquee en cache, et les parametres d'adresse existants sont conserves.
+      function relancer() {
+        var q = location.search || '';
+        q += (q ? '&' : '?') + 'r=' + Date.now();
+        location.replace(location.pathname + q + location.hash);
+      }
       var btn = document.getElementById('sh-reessayer');
-      if (btn) btn.addEventListener('click', function () { btn.disabled = true; location.reload(); });
+      if (btn) btn.addEventListener('click', function () {
+        btn.disabled = true; btn.textContent = 'Rechargement…';
+        relancer();
+      });
 
       // « Vider le cache » : dernier recours (supprime l'ancienne version puis recharge).
       var lien = document.getElementById('sh-vider');
       if (lien) lien.addEventListener('click', function () {
-        lien.textContent = 'Nettoyage…';
-        function recharger() { location.reload(); }
+        lien.textContent = 'Nettoyage en cours, patientez…';
+        var fini = false;
+        function recharger() { if (fini) return; fini = true; relancer(); }
         var taches = [];
-        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-          taches.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
-            return Promise.all(rs.map(function (r) { return r.unregister(); }));
-          }));
-        }
-        if (window.caches && caches.keys) {
-          taches.push(caches.keys().then(function (ks) {
-            return Promise.all(ks.map(function (k) { return caches.delete(k); }));
-          }));
-        }
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            taches.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+              return Promise.all(rs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (window.caches && caches.keys) {
+            taches.push(caches.keys().then(function (ks) {
+              return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+            }));
+          }
+        } catch (e) {}
         Promise.all(taches).then(recharger, recharger);
-        setTimeout(recharger, 4000);
+        setTimeout(recharger, 3000); // filet : on ne reste jamais bloque sur « Nettoyage »
       });
     })();
   </script>
@@ -562,6 +579,12 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Service worker ScolarHub : ouverture sans internet et demarrage rapide (voir scolarhub_sw.js) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('scolarhub_sw.js').catch(function () {});
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
