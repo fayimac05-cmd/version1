@@ -140,7 +140,7 @@ class _AdminFinancesEtudiantsState extends State<AdminFinancesEtudiants> {
             Expanded(
               child: Text('${vues.length} étudiant(s) · reste ${fcfa(reste)}', style: const TextStyle(fontSize: 12.5, color: finGris, fontWeight: FontWeight.w600)),
             ),
-            if (FinDroits.admin)
+            if (FinDroits.peut('relances') || FinDroits.peut('blocage'))
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (v) {
@@ -532,9 +532,9 @@ class _FicheFinanceEtudiantState extends State<FicheFinanceEtudiant> {
             ]),
           ),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: finBleu), onPressed: _encaisser, icon: const Icon(Icons.add_card_rounded, size: 18), label: const Text('Encaisser')),
-          if (FinDroits.admin) OutlinedButton.icon(onPressed: _remise, icon: const Icon(Icons.percent_rounded, size: 18), label: const Text('Remise')),
-          if (FinDroits.admin) OutlinedButton.icon(
+          if (FinDroits.peut('encaisser')) FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: finBleu), onPressed: _encaisser, icon: const Icon(Icons.add_card_rounded, size: 18), label: const Text('Encaisser')),
+          if (FinDroits.peut('remises')) OutlinedButton.icon(onPressed: _remise, icon: const Icon(Icons.percent_rounded, size: 18), label: const Text('Remise')),
+          if (FinDroits.peut('relances')) OutlinedButton.icon(
             onPressed: finNum(s['reste']) > 0
                 ? () async {
                     await ouvrirRelance(context, ids: [widget.etudiantId], nb: 1, annee: widget.annee);
@@ -545,7 +545,7 @@ class _FicheFinanceEtudiantState extends State<FicheFinanceEtudiant> {
             icon: const Icon(Icons.notifications_active_rounded, size: 18),
             label: const Text('Relancer'),
           ),
-          if (FinDroits.admin) OutlinedButton.icon(
+          if (FinDroits.peut('blocage')) OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: bloque ? finVert : finRouge),
             onPressed: _basculerBlocage,
             icon: Icon(bloque ? Icons.lock_open_rounded : Icons.lock_rounded, size: 18),
@@ -603,7 +603,7 @@ class _FicheFinanceEtudiantState extends State<FicheFinanceEtudiant> {
                 ),
                 if (v['statut'] == 'reussi') ...[
                   IconButton(tooltip: 'Reçu', icon: const Icon(Icons.receipt_long_rounded, color: finBleu), onPressed: () => ouvrirRecu(context, v['id'])),
-                  if (FinDroits.admin) IconButton(tooltip: 'Annuler', icon: const Icon(Icons.undo_rounded, color: finRouge, size: 20), onPressed: () => _annuler(v)),
+                  if (FinDroits.peut('annuler')) IconButton(tooltip: 'Annuler', icon: const Icon(Icons.undo_rounded, color: finRouge, size: 20), onPressed: () => _annuler(v)),
                 ],
               ]),
             ),
@@ -620,7 +620,7 @@ class _FicheFinanceEtudiantState extends State<FicheFinanceEtudiant> {
                   const Icon(Icons.percent_rounded, color: finBleu),
                   const SizedBox(width: 10),
                   Expanded(child: Text('${fcfa(r['montant'])}${(r['motif'] ?? '').toString().isEmpty ? '' : ' · ${r['motif']}'}')),
-                  if (FinDroits.admin) IconButton(icon: const Icon(Icons.delete_outline_rounded, color: finRouge, size: 20), onPressed: () => _supprimerRemise(r)),
+                  if (FinDroits.peut('remises')) IconButton(icon: const Icon(Icons.delete_outline_rounded, color: finRouge, size: 20), onPressed: () => _supprimerRemise(r)),
                 ]),
               ),
             ),

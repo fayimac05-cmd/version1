@@ -113,6 +113,10 @@ Map<String, bool> _droitsParDefaut(AdminRole role) {
     AdminRole.communication => {'messages', 'annonces', 'publications', 'bde'},
     AdminRole.cycleDirecteur => toutes.where((k) => k != 'membres' && k != 'logo' && k != 'photo_accueil').toSet(),
     AdminRole.cantiniere => <String>{},
+    // Rôles de l'espace Finance : leurs accès ne passent pas par ces interrupteurs.
+    AdminRole.responsableFinance => <String>{},
+    AdminRole.caissier => <String>{},
+    AdminRole.comptable => <String>{},
   };
   return {for (final k in toutes) k: actifs.contains(k)};
 }
@@ -125,6 +129,9 @@ String _roleCourt(AdminRole r) => switch (r) {
       AdminRole.communication => 'Communication',
       AdminRole.cycleDirecteur => 'Dir. de Cycle',
       AdminRole.cantiniere => 'Cantine',
+      AdminRole.responsableFinance => 'Resp. Finance',
+      AdminRole.caissier => 'Caissier',
+      AdminRole.comptable => 'Comptable',
     };
 
 const Color _bordureGris = Color(0xFFE5E7EB);

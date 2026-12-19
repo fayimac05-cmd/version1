@@ -6,9 +6,19 @@ enum AdminRole {
   communication,
   cycleDirecteur,
   cantiniere,
+  // ── Espace Finance (séparé) ──
+  responsableFinance,
+  caissier,
+  comptable,
 }
 
 extension AdminRoleExtension on AdminRole {
+  /// Vrai pour les rôles qui ont leur propre espace Finance.
+  bool get estFinance =>
+      this == AdminRole.responsableFinance ||
+      this == AdminRole.caissier ||
+      this == AdminRole.comptable;
+
   String get label {
     switch (this) {
       case AdminRole.superAdmin:
@@ -25,6 +35,12 @@ extension AdminRoleExtension on AdminRole {
         return 'Directeur de Cycle';
       case AdminRole.cantiniere:
         return 'Cantinière';
+      case AdminRole.responsableFinance:
+        return 'Responsable Finance';
+      case AdminRole.caissier:
+        return 'Caissier(ère)';
+      case AdminRole.comptable:
+        return 'Comptable';
     }
   }
 
@@ -44,11 +60,17 @@ extension AdminRoleExtension on AdminRole {
         return 'cycle';
       case AdminRole.cantiniere:
         return 'cantiniere';
+      case AdminRole.responsableFinance:
+        return 'resp_finance';
+      case AdminRole.caissier:
+        return 'caissier';
+      case AdminRole.comptable:
+        return 'comptable';
     }
   }
 
   static AdminRole fromCode(String? code) {
-    switch (code?.toLowerCase().trim()) {
+    switch (code?.toLowerCase().trim().replaceAll(RegExp(r'[\s-]+'), '_')) {
       case 'scolarite':
       case 'academic':
         return AdminRole.scolarite;
@@ -66,6 +88,17 @@ extension AdminRoleExtension on AdminRole {
       case 'cantiniere':
       case 'cantine':
         return AdminRole.cantiniere;
+      case 'resp_finance':
+      case 'responsable_finance':
+      case 'finance':
+        return AdminRole.responsableFinance;
+      case 'caissier':
+      case 'caissiere':
+      case 'caisse':
+        return AdminRole.caissier;
+      case 'comptable':
+      case 'comptabilite':
+        return AdminRole.comptable;
       case 'super_admin':
       case 'superadmin':
       default:

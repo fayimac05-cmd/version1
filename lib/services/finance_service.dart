@@ -12,6 +12,10 @@ class FinDroits {
   static bool admin = true;
   static bool caisse = true;
   static String role = '';
+  /// Actions autorisées pour cette personne (liste envoyée par le serveur).
+  static Set<String> caps = {};
+  /// Vrai si la personne a le droit d'effectuer l'action (ex. 'remises', 'annuler').
+  static bool peut(String action) => admin || caps.contains(action);
 }
 
 class FinanceService {
