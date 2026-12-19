@@ -55,7 +55,7 @@ class _AdminFinancesCaisseState extends State<AdminFinancesCaisse> {
     });
     final r = await FinanceService.caisseJour(dateIso(_jour));
     Map<String, dynamic>? cl;
-    if (FinDroits.admin) cl = await FinanceService.clotures();
+    if (FinDroits.peut('clotures')) cl = await FinanceService.clotures();
     if (!mounted) return;
     setState(() {
       _charge = false;
@@ -293,7 +293,7 @@ class _AdminFinancesCaisseState extends State<AdminFinancesCaisse> {
                 ]),
               ),
             ),
-          if (FinDroits.admin) ...[
+          if (FinDroits.peut('clotures')) ...[
             const SizedBox(height: 18),
             Row(children: [
               const Expanded(child: Text('Clôtures des 30 derniers jours', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),

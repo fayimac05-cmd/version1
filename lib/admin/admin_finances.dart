@@ -35,6 +35,7 @@ class _AdminFinancesState extends State<AdminFinances> with SingleTickerProvider
       FinDroits.admin = d['admin'] == true;
       FinDroits.caisse = d['caisse'] == true;
       FinDroits.role = '${d['role'] ?? ''}';
+      FinDroits.caps = ((d['capacites'] as List?) ?? const []).map((e) => '$e').toSet();
     }
     _tab = TabController(length: FinDroits.admin ? 6 : 3, vsync: this);
     if (FinDroits.admin) {
@@ -124,7 +125,7 @@ class _AdminFinancesState extends State<AdminFinances> with SingleTickerProvider
           child: TabBarView(
             controller: _tab!,
             children: [
-              if (FinDroits.admin) _TabRapport(key: ValueKey('rap$_annee'), annee: _annee),
+              if (FinDroits.admin) FinTabRapport(key: ValueKey('rap$_annee'), annee: _annee),
               if (FinDroits.admin) AdminFinancesGrille(
                 key: ValueKey('gri$_annee'),
                 annee: _annee,
@@ -137,7 +138,7 @@ class _AdminFinancesState extends State<AdminFinances> with SingleTickerProvider
               AdminFinancesEtudiants(key: ValueKey('etu$_annee'), annee: _annee),
               if (FinDroits.admin) const AdminFinancesCaisse(),
               const AdminFinancesJournal(),
-              if (FinDroits.admin) _TabDepenses(key: ValueKey('dep$_annee'), annee: _annee),
+              if (FinDroits.admin) FinTabDepenses(key: ValueKey('dep$_annee'), annee: _annee),
             ],
           ),
         ),
@@ -147,14 +148,14 @@ class _AdminFinancesState extends State<AdminFinances> with SingleTickerProvider
 }
 
 // ═══ Tableau de bord ═══════════════════════════════════════════
-class _TabRapport extends StatefulWidget {
+class FinTabRapport extends StatefulWidget {
   final String? annee;
-  const _TabRapport({super.key, required this.annee});
+  const FinTabRapport({super.key, required this.annee});
   @override
-  State<_TabRapport> createState() => _TabRapportState();
+  State<FinTabRapport> createState() => FinTabRapportState();
 }
 
-class _TabRapportState extends State<_TabRapport> {
+class FinTabRapportState extends State<FinTabRapport> {
   Map<String, dynamic>? _d;
   String? _erreur;
   bool _charge = true;
@@ -347,14 +348,14 @@ class _Barres extends StatelessWidget {
 }
 
 // ═══ Dépenses ══════════════════════════════════════════════════
-class _TabDepenses extends StatefulWidget {
+class FinTabDepenses extends StatefulWidget {
   final String? annee;
-  const _TabDepenses({super.key, required this.annee});
+  const FinTabDepenses({super.key, required this.annee});
   @override
-  State<_TabDepenses> createState() => _TabDepensesState();
+  State<FinTabDepenses> createState() => FinTabDepensesState();
 }
 
-class _TabDepensesState extends State<_TabDepenses> {
+class FinTabDepensesState extends State<FinTabDepenses> {
   List<Map<String, dynamic>> _liste = [];
   List<String> _categories = [];
   num _total = 0;

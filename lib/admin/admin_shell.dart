@@ -69,6 +69,7 @@ import '../admin/admin_delegues.dart';
 import '../admin/admin_bde_membres.dart';
 import '../admin/admin_cantine.dart';
 import '../admin/admin_finances.dart';
+import '../admin/finance_shell.dart';
 import '../widgets/mobile_nav.dart';
 import '../widgets/guide_utilisation.dart';
 import '../widgets/session_settings_sheet.dart';
@@ -181,7 +182,7 @@ class AdminMenuService {
         return {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26};
       case AdminRole.scolarite:
         // Tableau de bord, Filières & Modules, Emplois du Temps, Étudiants, Professeurs, Statistiques
-        return {0, 2, 3, 6, 7, 12, 23, 24, 26};
+        return {0, 2, 3, 6, 7, 12, 23, 24};
       case AdminRole.examens:
         // Tableau de bord, Notes & Moyennes, Bulletins, Réclamations, Statistiques, Éval. Professeurs, Élèves à risque
         return {0, 4, 17, 5, 12, 13, 16, 21, 22};
@@ -197,6 +198,11 @@ class AdminMenuService {
       case AdminRole.cantiniere:
         // Tableau de bord, Cantine — rien d'autre.
         return {0, 19};
+      case AdminRole.responsableFinance:
+      case AdminRole.caissier:
+      case AdminRole.comptable:
+        // Ces rôles ont leur propre espace (FinanceShell) : voir AdminShell plus bas.
+        return {0};
     }
   }
 
@@ -252,7 +258,10 @@ extension _Alpha on Color {
 // SECTION 5 — AdminShell (widget principal)
 // ═══════════════════════════════════════════════════════════════
 
-class AdminShell extends StatefulWidget {
+/// Point d'entrée unique après la connexion d'un administrateur.
+/// Les rôles Finance (responsable, caissier, comptable) arrivent dans leur propre
+/// espace ; tous les autres administrateurs gardent l'espace d'administration habituel.
+class AdminShell extends StatelessWidget {
   final StudentProfile profile;
   final VoidCallback onLogout;
 
@@ -269,10 +278,32 @@ class AdminShell extends StatefulWidget {
   AdminRole get activeRole => role ?? profile.parsedAdminRole;
 
   @override
-  State<AdminShell> createState() => _AdminShellState();
+  Widget build(BuildContext context) {
+    if (activeRole.estFinance) {
+      return FinanceShell(profile: profile, onLogout: onLogout, role: activeRole);
+    }
+    return _AdminShellComplet(profile: profile, onLogout: onLogout, role: role);
+  }
 }
 
-class _AdminShellState extends State<AdminShell>
+class _AdminShellComplet extends StatefulWidget {
+  final StudentProfile profile;
+  final VoidCallback onLogout;
+  final AdminRole? role;
+
+  const _AdminShellComplet({
+    required this.profile,
+    required this.onLogout,
+    this.role,
+  });
+
+  AdminRole get activeRole => role ?? profile.parsedAdminRole;
+
+  @override
+  State<_AdminShellComplet> createState() => _AdminShellState();
+}
+
+class _AdminShellState extends State<_AdminShellComplet>
     with SingleTickerProviderStateMixin {
   int _idx = 0;
   int _prevIdx = 0;
