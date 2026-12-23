@@ -463,14 +463,14 @@ class _Barres extends StatelessWidget {
               Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 for (var i = 0; i < 5; i++) Container(height: 1, color: const Color(0xFFE3EAF4)),
               ]),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+              Positioned.fill(child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                 for (final m in donnees)
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Tooltip(message: 'Encaissé : ${fcfa(m['recettes'])}', child: barre(finNum(m['recettes']), fkBleuVif)),
                     const SizedBox(width: 3),
                     Tooltip(message: 'Prévu : ${fcfa(m['previsions'])}', child: barre(finNum(m['previsions']), const Color(0xFFF5B800))),
                   ]),
-              ]),
+              ])),
             ]),
           ),
         ]),

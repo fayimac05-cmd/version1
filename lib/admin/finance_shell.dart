@@ -19,6 +19,7 @@ import 'admin_finances_grille.dart';
 import 'finance_inscriptions_page.dart';
 import 'finance_impayes_page.dart';
 import 'finance_vue_page.dart';
+import 'finance_caisse_page.dart';
 
 class _Entree {
   final String cle;
@@ -34,11 +35,10 @@ const List<_Entree> _toutesLesEntrees = [
   _Entree('vue', "Vue d'ensemble", Icons.home_rounded, ['rapport']),
   _Entree('grille', 'Grille tarifaire', Icons.layers_rounded, ['grille', 'grille_lecture']),
   _Entree('etudiants', 'Étudiants & comptes', Icons.groups_rounded, ['etudiants']),
-  _Entree('encaissements', 'Encaissements', Icons.credit_card_rounded, ['caisse']),
   _Entree('impayes', 'Impayés & relances', Icons.mark_email_unread_rounded, ['relances']),
   _Entree('inscriptions', 'Inscriptions & Réinscriptions', Icons.how_to_reg_rounded, ['inscrire']),
   _Entree('depenses', 'Dépenses', Icons.add_card_rounded, ['depenses']),
-  _Entree('journal', 'Caisse & Journal', Icons.receipt_long_rounded, ['journal']),
+  _Entree('journal', 'Caisse & Journal', Icons.account_balance_wallet_rounded, ['journal', 'caisse']),
 ];
 
 class FinanceShell extends StatefulWidget {
@@ -113,6 +113,7 @@ class _FinanceShellState extends State<FinanceShell> {
   }
 
   void _allerA(String cle) {
+    if (cle == 'encaissements') cle = 'journal'; // fusionné dans « Caisse & Journal »
     final i = _menu.indexWhere((e) => e.cle == cle);
     if (i >= 0) _aller(i);
   }
@@ -139,8 +140,6 @@ class _FinanceShellState extends State<FinanceShell> {
         return FinanceVuePage(key: ValueKey('vue$_annee'), annee: _annee, onAller: _allerA);
       case 'etudiants':
         return AdminFinancesEtudiants(key: ValueKey('etu$_annee'), annee: _annee);
-      case 'encaissements':
-        return const AdminFinancesCaisse();
       case 'impayes':
         return FinanceImpayesPage(key: ValueKey('imp$_annee'), annee: _annee);
       case 'inscriptions':
@@ -151,7 +150,7 @@ class _FinanceShellState extends State<FinanceShell> {
           onGrille: _menu.any((e) => e.cle == 'grille') ? () => _allerA('grille') : null,
         );
       case 'journal':
-        return const AdminFinancesJournal();
+        return FinanceCaissePage(key: ValueKey('cai$_annee'), annee: _annee);
       case 'grille':
         return AdminFinancesGrille(
           key: ValueKey('gri$_annee'),
