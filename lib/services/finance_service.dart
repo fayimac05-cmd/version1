@@ -97,6 +97,22 @@ class FinanceService {
       _appel('PUT', '/grilles/$id', corps: g);
   static Future<Map<String, dynamic>> supprimerGrille(dynamic id) =>
       _appel('DELETE', '/grilles/$id');
+  /// Envoie la photo d'identité (carte scolaire) : elle n'est PAS la photo de profil du compte.
+  static Future<Map<String, dynamic>> envoyerPhotoCarte(dynamic etudiantId, List<int> octets, String nom) async {
+    try {
+      final token = await ApiService.getToken();
+      final req = http.MultipartRequest('POST', Uri.parse('${ApiService.baseUrl}/etudiants/$etudiantId/photo'));
+      req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(http.MultipartFile.fromBytes('file', octets, filename: nom));
+      final r = await http.Response.fromStream(await req.send());
+      final d = jsonDecode(utf8.decode(r.bodyBytes));
+      final ok = r.statusCode == 200 && d is Map && d['success'] == true;
+      return {'success': ok, if (!ok) 'message': (d is Map ? d['message'] : null) ?? 'Erreur (${r.statusCode}).'};
+    } catch (_) {
+      return {'success': false, 'message': 'Serveur injoignable.'};
+    }
+  }
+
   static Future<Map<String, dynamic>> fraisReinscription() => _appel('GET', '/frais-reinscription');
   static Future<Map<String, dynamic>> enregistrerFraisReinscription(List<Map<String, dynamic>> frais) =>
       _appel('PUT', '/frais-reinscription', corps: {'frais': frais});
