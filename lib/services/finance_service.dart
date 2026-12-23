@@ -154,6 +154,8 @@ class FinanceService {
         if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
       });
 
+  static Future<Map<String, dynamic>> relancesResume() => _appel('GET', '/relances/resume');
+
   static Future<Map<String, dynamic>> depenses(String? annee) =>
       _appel('GET', '/depenses', requete: _q({'annee': annee}));
   static Future<Map<String, dynamic>> creerDepense(Map<String, dynamic> d) =>
