@@ -17,6 +17,7 @@ import 'admin_finances_caisse.dart';
 import 'admin_finances_etudiants.dart';
 import 'admin_finances_grille.dart';
 import 'finance_inscriptions_page.dart';
+import 'finance_impayes_page.dart';
 
 class _Entree {
   final String cle;
@@ -33,6 +34,7 @@ const List<_Entree> _toutesLesEntrees = [
   _Entree('grille', 'Grille tarifaire', Icons.layers_rounded, ['grille', 'grille_lecture']),
   _Entree('etudiants', 'Étudiants & comptes', Icons.groups_rounded, ['etudiants']),
   _Entree('encaissements', 'Encaissements', Icons.credit_card_rounded, ['caisse']),
+  _Entree('impayes', 'Impayés & relances', Icons.mark_email_unread_rounded, ['relances']),
   _Entree('inscriptions', 'Inscriptions & Réinscriptions', Icons.how_to_reg_rounded, ['inscrire']),
   _Entree('depenses', 'Dépenses', Icons.add_card_rounded, ['depenses']),
   _Entree('journal', 'Caisse & Journal', Icons.receipt_long_rounded, ['journal']),
@@ -138,6 +140,8 @@ class _FinanceShellState extends State<FinanceShell> {
         return AdminFinancesEtudiants(key: ValueKey('etu$_annee'), annee: _annee);
       case 'encaissements':
         return const AdminFinancesCaisse();
+      case 'impayes':
+        return FinanceImpayesPage(key: ValueKey('imp$_annee'), annee: _annee);
       case 'inscriptions':
         return FinanceInscriptionsPage(
           key: ValueKey('ins$_annee'),
