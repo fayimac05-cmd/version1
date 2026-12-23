@@ -20,6 +20,7 @@ import 'finance_inscriptions_page.dart';
 import 'finance_impayes_page.dart';
 import 'finance_vue_page.dart';
 import 'finance_caisse_page.dart';
+import 'finance_encaissements_page.dart';
 
 class _Entree {
   final String cle;
@@ -35,10 +36,11 @@ const List<_Entree> _toutesLesEntrees = [
   _Entree('vue', "Vue d'ensemble", Icons.home_rounded, ['rapport']),
   _Entree('grille', 'Grille tarifaire', Icons.layers_rounded, ['grille', 'grille_lecture']),
   _Entree('etudiants', 'Étudiants & comptes', Icons.groups_rounded, ['etudiants']),
+  _Entree('encaissements', 'Encaissements', Icons.credit_card_rounded, ['caisse']),
   _Entree('impayes', 'Impayés & relances', Icons.mark_email_unread_rounded, ['relances']),
   _Entree('inscriptions', 'Inscriptions & Réinscriptions', Icons.how_to_reg_rounded, ['inscrire']),
   _Entree('depenses', 'Dépenses', Icons.add_card_rounded, ['depenses']),
-  _Entree('journal', 'Caisse & Journal', Icons.account_balance_wallet_rounded, ['journal', 'caisse']),
+  _Entree('journal', 'Caisse & Journal', Icons.account_balance_wallet_rounded, ['journal', 'depenses']),
 ];
 
 class FinanceShell extends StatefulWidget {
@@ -113,7 +115,6 @@ class _FinanceShellState extends State<FinanceShell> {
   }
 
   void _allerA(String cle) {
-    if (cle == 'encaissements') cle = 'journal'; // fusionné dans « Caisse & Journal »
     final i = _menu.indexWhere((e) => e.cle == cle);
     if (i >= 0) _aller(i);
   }
@@ -140,6 +141,8 @@ class _FinanceShellState extends State<FinanceShell> {
         return FinanceVuePage(key: ValueKey('vue$_annee'), annee: _annee, onAller: _allerA);
       case 'etudiants':
         return AdminFinancesEtudiants(key: ValueKey('etu$_annee'), annee: _annee);
+      case 'encaissements':
+        return FinanceEncaissementsPage(key: ValueKey('enc$_annee'), annee: _annee, onAller: _allerA);
       case 'impayes':
         return FinanceImpayesPage(key: ValueKey('imp$_annee'), annee: _annee);
       case 'inscriptions':
