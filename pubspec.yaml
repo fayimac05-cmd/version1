@@ -74,3 +74,5 @@ flutter:
     - assets/images/diplomes.png
     - assets/images/cantine_etudiant.jpg
     - assets/videos/diplomes.mp4
+    - assets/images/paiement/orange_money.png
+    - assets/images/paiement/moov_money.png

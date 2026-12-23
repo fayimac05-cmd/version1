@@ -18,6 +18,7 @@ import 'admin_finances_etudiants.dart';
 import 'admin_finances_grille.dart';
 import 'finance_inscriptions_page.dart';
 import 'finance_impayes_page.dart';
+import 'finance_vue_page.dart';
 
 class _Entree {
   final String cle;
@@ -135,7 +136,7 @@ class _FinanceShellState extends State<FinanceShell> {
   Widget _page(String cle) {
     switch (cle) {
       case 'vue':
-        return FinTabRapport(key: ValueKey('rap$_annee'), annee: _annee);
+        return FinanceVuePage(key: ValueKey('vue$_annee'), annee: _annee, onAller: _allerA);
       case 'etudiants':
         return AdminFinancesEtudiants(key: ValueKey('etu$_annee'), annee: _annee);
       case 'encaissements':

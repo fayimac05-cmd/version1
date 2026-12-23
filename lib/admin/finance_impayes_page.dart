@@ -528,12 +528,12 @@ class _FinanceImpayesPageState extends State<FinanceImpayesPage> {
                     style: const TextStyle(fontSize: 12.5, color: finGris),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
                     onPressed: _appliquerBlocage,
                     icon: Icon(_bloquer ? Icons.lock_rounded : Icons.lock_open_rounded, size: 18),
                     label: Text(_bloquer ? 'Appliquer le blocage (sélectionnés)' : "Rétablir l'accès (sélectionnés)"),
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF5B800), foregroundColor: fkMarine, padding: const EdgeInsets.symmetric(vertical: 14)),
-                  ),
+                  )),
                 ])
               : const Text("Seul le Responsable Finance peut bloquer l'accès aux notes.", style: TextStyle(color: finGris)),
         ),
