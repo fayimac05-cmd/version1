@@ -168,6 +168,21 @@ class FinanceService {
       _appel('GET', '/depenses', requete: _q({'annee': annee}));
   static Future<Map<String, dynamic>> creerDepense(Map<String, dynamic> d) =>
       _appel('POST', '/depenses', corps: d);
+  /// Envoie la pièce justificative d'une dépense (PDF ou image) et renvoie son adresse.
+  static Future<Map<String, dynamic>> televerserJustificatif(List<int> octets, String nom) async {
+    try {
+      final token = await ApiService.getToken();
+      final req = http.MultipartRequest('POST', Uri.parse('${ApiService.baseUrl}/finances/depenses/justificatif'));
+      req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(http.MultipartFile.fromBytes('file', octets, filename: nom));
+      final r = await http.Response.fromStream(await req.send());
+      final d = jsonDecode(utf8.decode(r.bodyBytes));
+      final ok = r.statusCode == 200 && d is Map && d['success'] == true;
+      return {'success': ok, if (ok) 'url': d['url'], if (!ok) 'message': (d is Map ? d['message'] : null) ?? "Envoi du fichier impossible (${r.statusCode})."};
+    } catch (_) {
+      return {'success': false, 'message': 'Serveur injoignable.'};
+    }
+  }
   static Future<Map<String, dynamic>> supprimerDepense(dynamic id) =>
       _appel('DELETE', '/depenses/$id');
 

@@ -21,6 +21,7 @@ import 'finance_impayes_page.dart';
 import 'finance_vue_page.dart';
 import 'finance_caisse_page.dart';
 import 'finance_encaissements_page.dart';
+import 'finance_depenses_page.dart';
 
 class _Entree {
   final String cle;
@@ -164,7 +165,7 @@ class _FinanceShellState extends State<FinanceShell> {
           },
         );
       case 'depenses':
-        return FinTabDepenses(key: ValueKey('dep$_annee'), annee: _annee);
+        return FinanceDepensesPage(key: ValueKey('dep$_annee'), annee: _annee);
     }
     return const SizedBox.shrink();
   }
