@@ -111,6 +111,11 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
     return f(v, 0);
   }
 
+  bool _estImage(dynamic url) {
+    final u = '$url'.toLowerCase().split('?').first;
+    return u.endsWith('.jpg') || u.endsWith('.jpeg') || u.endsWith('.png') || u.endsWith('.webp') || u.contains('/image/upload/') && !u.endsWith('.pdf');
+  }
+
   bool _aJustificatif(Map<String, dynamic> d) => '${d['justificatif_url'] ?? ''}'.isNotEmpty;
 
   Map<String, num> get _parCategorie {
@@ -503,7 +508,7 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
                 fkCell(fcfa(vue[i]['montant'], unite: false), gras: true),
                 fkCell(kModes['${vue[i]['mode']}'] ?? '—'),
                 _aJustificatif(vue[i])
-                    ? IconButton(tooltip: 'Voir le justificatif', visualDensity: VisualDensity.compact, icon: const Icon(Icons.picture_as_pdf_rounded, color: finRouge), onPressed: () => _ouvrirUrl(vue[i]['justificatif_url']))
+                    ? IconButton(tooltip: 'Voir le justificatif', visualDensity: VisualDensity.compact, icon: _estImage(vue[i]['justificatif_url']) ? const Icon(Icons.image_rounded, color: fkBleuVif) : const Icon(Icons.picture_as_pdf_rounded, color: finRouge), onPressed: () => _ouvrirUrl(vue[i]['justificatif_url']))
                     : const Text('—', style: TextStyle(color: finGris)),
                 FkEtiquette.vert('Validée'),
                 IconButton(tooltip: 'Détail', visualDensity: VisualDensity.compact, icon: const Icon(Icons.visibility_outlined, color: fkBleuVif), onPressed: () => _detail(vue[i])),
