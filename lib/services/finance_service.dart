@@ -155,6 +155,10 @@ class FinanceService {
       });
 
   static Future<Map<String, dynamic>> relancesResume() => _appel('GET', '/relances/resume');
+  static Future<Map<String, dynamic>> encaissements(String? annee) =>
+      _appel('GET', '/encaissements', requete: _q({'annee': annee}));
+  static Future<Map<String, dynamic>> verifierVersement(dynamic id, String decision, {String? motif}) =>
+      _appel('POST', '/versements/$id/verifier', corps: {'decision': decision, if (motif != null) 'motif': motif});
   static Future<Map<String, dynamic>> journalCaisse(String? annee) =>
       _appel('GET', '/caisse/journal', requete: _q({'annee': annee}));
   static Future<Map<String, dynamic>> creerOperationCaisse(Map<String, dynamic> o) =>
