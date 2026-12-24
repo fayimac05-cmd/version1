@@ -170,6 +170,16 @@ class FinanceService {
   static Future<Map<String, dynamic>> salairesMois(String mois) => _appel('GET', '/salaires/$mois');
   static Future<Map<String, dynamic>> enregistrerSalaires(String mois, List<Map<String, dynamic>> lignes) => _appel('PUT', '/salaires/$mois', corps: {'lignes': lignes});
   static Future<Map<String, dynamic>> verserSalaires(String mois, String mode) => _appel('POST', '/salaires/$mois/verser', corps: {'mode': mode});
+  // Personnel : avances, congés, évaluations
+  static Future<Map<String, dynamic>> avances() => _appel('GET', '/rh/avances');
+  static Future<Map<String, dynamic>> creerAvance(Map<String, dynamic> a) => _appel('POST', '/rh/avances', corps: a);
+  static Future<Map<String, dynamic>> annulerAvance(dynamic id) => _appel('DELETE', '/rh/avances/$id');
+  static Future<Map<String, dynamic>> conges() => _appel('GET', '/rh/conges');
+  static Future<Map<String, dynamic>> creerConge(Map<String, dynamic> c) => _appel('POST', '/rh/conges', corps: c);
+  static Future<Map<String, dynamic>> annulerConge(dynamic id) => _appel('DELETE', '/rh/conges/$id');
+  static Future<Map<String, dynamic>> evaluations() => _appel('GET', '/rh/evaluations');
+  static Future<Map<String, dynamic>> creerEvaluation(Map<String, dynamic> e) => _appel('POST', '/rh/evaluations', corps: e);
+  static Future<Map<String, dynamic>> supprimerEvaluation(dynamic id) => _appel('DELETE', '/rh/evaluations/$id');
   static Future<Map<String, dynamic>> recusResume() => _appel('GET', '/recus/resume');
   static Future<Map<String, dynamic>> noterRapport(String type, String nom) =>
       _appel('POST', '/rapports/log', corps: {'type': type, 'nom': nom});

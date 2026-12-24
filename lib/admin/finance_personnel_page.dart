@@ -12,6 +12,7 @@ import '../pages/finance_kit.dart';
 import '../pages/finance_ui.dart';
 import '../services/finance_service.dart';
 import '../widgets/scolarhub_logo.dart';
+import 'finance_personnel_rh.dart';
 
 const _categories = {'administration': 'Administration', 'professeur': 'Professeur', 'vigile_menagere': 'Vigile & ménagère'};
 const _moisNoms = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -61,6 +62,7 @@ class FinancePersonnelPage extends StatefulWidget {
 
 class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
   late String _mois;
+  int _onglet = 0; // 0 Salaires · 1 Avances · 2 Congés · 3 Évaluations
   List<Map<String, dynamic>> _employes = [];
   Map<String, dynamic> _kpis = {};
   bool _charge = true;
@@ -285,7 +287,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
       [horaire ? 'Heures effectuees (${s['heures']} h x ${fcfa(e['salaire'], unite: false)})' : 'Salaire de base', fcfa(s['base'], unite: false)],
       ['Primes', fcfa(s['primes'], unite: false)],
       ['Total brut', fcfa(s['brut'], unite: false)],
-      ['Retenues (absences, avances...)', fcfa(s['retenues'], unite: false)],
+      ['Retenues (absences, avances, conges...)', fcfa(s['retenues_total'] ?? s['retenues'], unite: false)],
       ['NET A PAYER', fcfa(s['net'], unite: false)],
     ];
     doc.addPage(pw.Page(
@@ -326,7 +328,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
     num brut = 0, ret = 0, net = 0;
     for (final x in l) {
       brut += finNum(x['ligne']['brut']);
-      ret += finNum(x['ligne']['retenues']);
+      ret += finNum(x['ligne']['retenues_total'] ?? x['ligne']['retenues']);
       net += finNum(x['ligne']['net']);
     }
     final doc = pw.Document();
@@ -348,7 +350,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
               _cellule(fcfa(x['ligne']['base'], unite: false)),
               _cellule(fcfa(x['ligne']['primes'], unite: false)),
               _cellule(fcfa(x['ligne']['brut'], unite: false)),
-              _cellule(fcfa(x['ligne']['retenues'], unite: false)),
+              _cellule(fcfa(x['ligne']['retenues_total'] ?? x['ligne']['retenues'], unite: false)),
               _cellule(fcfa(x['ligne']['net'], unite: false), gras: true),
               _cellule(x['ligne']['statut'] == 'paye' ? 'Paye' : 'Calcule'),
             ]),
@@ -394,21 +396,59 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
               onBouton: () => _formulaire(),
             ),
             const SizedBox(height: 12),
-            _selecteurMois(),
+            _barreOnglets(),
             const SizedBox(height: 12),
-            if (((_kpis['a_importer'] as num?)?.toInt() ?? 0) > 0) ...[_bandeauImport(), const SizedBox(height: 12)],
-            _kpiRangee(),
-            const SizedBox(height: 16),
-            if (large)
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 7, child: liste), const SizedBox(width: 16), Expanded(flex: 3, child: fiche)])
-            else ...[liste, const SizedBox(height: 14), fiche],
-            const SizedBox(height: 16),
-            if (large)
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: _panneauHistorique()), const SizedBox(width: 16), Expanded(flex: 4, child: _panneauBulletin()), const SizedBox(width: 16), Expanded(flex: 3, child: _panneauActions())])
-            else ...[_panneauHistorique(), const SizedBox(height: 14), _panneauBulletin(), const SizedBox(height: 14), _panneauActions()],
+            if (_onglet == 1) PersonnelAvancesTab(key: const ValueKey('avances'), employes: _employes)
+            else if (_onglet == 2) PersonnelCongesTab(key: const ValueKey('conges'), employes: _employes)
+            else if (_onglet == 3) PersonnelEvaluationsTab(key: const ValueKey('evaluations'), employes: _employes)
+            else ...[
+              _selecteurMois(),
+              const SizedBox(height: 12),
+              if (((_kpis['a_importer'] as num?)?.toInt() ?? 0) > 0) ...[_bandeauImport(), const SizedBox(height: 12)],
+              _kpiRangee(),
+              const SizedBox(height: 16),
+              if (large)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 7, child: liste), const SizedBox(width: 16), Expanded(flex: 3, child: fiche)])
+              else ...[liste, const SizedBox(height: 14), fiche],
+              const SizedBox(height: 16),
+              if (large)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: _panneauHistorique()), const SizedBox(width: 16), Expanded(flex: 4, child: _panneauBulletin()), const SizedBox(width: 16), Expanded(flex: 3, child: _panneauActions())])
+              else ...[_panneauHistorique(), const SizedBox(height: 14), _panneauBulletin(), const SizedBox(height: 14), _panneauActions()],
+            ],
           ]),
         );
       }),
+    );
+  }
+
+  Widget _barreOnglets() {
+    const noms = ['Salaires', 'Avances', 'Congés', 'Évaluations'];
+    const icones = [Icons.payments_rounded, Icons.request_quote_rounded, Icons.beach_access_rounded, Icons.fact_check_rounded];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (var i = 0; i < noms.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => setState(() => _onglet = i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: _onglet == i ? fkMarine : Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: _onglet == i ? fkMarine : fkBordure),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icones[i], size: 18, color: _onglet == i ? Colors.white : fkMarine),
+                  const SizedBox(width: 8),
+                  Text(noms[i], style: TextStyle(fontWeight: FontWeight.w800, color: _onglet == i ? Colors.white : fkMarine)),
+                ]),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 
@@ -591,7 +631,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
             [
               InkWell(onTap: () => setState(() => _bulletin = s), child: Text(_libMoisCourt('${s['mois']}'), softWrap: false, style: TextStyle(fontWeight: FontWeight.w800, color: identical(_bulletin, s) ? fkBleuVif : finTexte))),
               fkCell(fcfa(s['brut'], unite: false)),
-              fkCell(fcfa(s['retenues'], unite: false)),
+              fkCell(fcfa(s['retenues_total'] ?? s['retenues'], unite: false)),
               fkCell(fcfa(s['net'], unite: false), gras: true),
               s['statut'] == 'paye' ? FkEtiquette.vert('Payé') : FkEtiquette.orange('À verser'),
             ],
@@ -649,7 +689,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
             l(horaire ? 'Heures (${s['heures']} h × ${fcfa(e['salaire'], unite: false)})' : 'Salaire de base', fcfa(s['base'], unite: false)),
             l('Primes', fcfa(s['primes'], unite: false)),
             l('Total brut', fcfa(s['brut'], unite: false), gras: true, fond: const Color(0xFFE3EEFF)),
-            l('Retenues', fcfa(s['retenues'], unite: false)),
+            l('Retenues', fcfa(s['retenues_total'] ?? s['retenues'], unite: false)),
             l('Net à payer', fcfa(s['net'], unite: false), gras: true, fond: const Color(0xFFD9F3E2)),
           ]),
         ),
@@ -846,7 +886,11 @@ class _Saisie {
   final absences = TextEditingController();
   final primes = TextEditingController();
   final retenues = TextEditingController();
+  late final num avances; // remboursement d'avance retenu automatiquement
+  late final num conges; // congé sans solde retenu automatiquement
   _Saisie(this.employe, Map<String, dynamic> l, this.statut) {
+    avances = finNum(l['retenue_avances']);
+    conges = finNum(l['retenue_conges']);
     String v(dynamic x) {
       final n = finNum(x);
       return n == 0 ? '' : (n == n.roundToDouble() ? '${n.round()}' : '$n');
@@ -860,7 +904,7 @@ class _Saisie {
   bool get horaire => employe['mode_paiement'] == 'horaire';
   num get base => horaire ? (_n(heures) * finNum(employe['salaire'])).round() : finNum(employe['salaire']);
   num get net {
-    final v = base + _n(primes) - _n(retenues);
+    final v = base + _n(primes) - _n(retenues) - avances - conges;
     return v < 0 ? 0 : v;
   }
   Map<String, dynamic> toJson() => {'personnel_id': employe['id'], 'heures': _n(heures), 'jours_absence': _n(absences).round(), 'primes': _n(primes), 'retenues': _n(retenues)};
@@ -945,13 +989,13 @@ class _EditeurSalairesState extends State<_EditeurSalaires> {
                 : _l.isEmpty
                     ? const Center(child: Text('Aucun employé actif. Ajoute d\'abord du personnel.'))
                     : Column(children: [
-                        const FkInfo('Professeurs : saisis les heures effectuées. Pour les autres, le salaire mensuel est fixe. Les retenues (absences, avances…) sont saisies en montant.'),
+                        const FkInfo('Professeurs : saisis les heures effectuées. Pour les autres, le salaire mensuel est fixe. « Retenues » : montant libre (absences…). La colonne « auto » ajoute toute seule les remboursements d\'avances et les congés sans solde.'),
                         const SizedBox(height: 8),
                         Expanded(
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: SizedBox(
-                              width: 820,
+                              width: 930,
                               child: ListView(children: [
                                 for (final s in _l)
                                   Padding(
@@ -971,7 +1015,17 @@ class _EditeurSalairesState extends State<_EditeurSalaires> {
                                       _champ(s.primes, 'Primes', s.statut != 'paye'),
                                       const SizedBox(width: 6),
                                       _champ(s.retenues, 'Retenues', s.statut != 'paye'),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(width: 6),
+                                      SizedBox(
+                                        width: 104,
+                                        child: (s.avances + s.conges) > 0
+                                            ? Tooltip(
+                                                message: [if (s.avances > 0) 'Avance : ${fcfa(s.avances)}', if (s.conges > 0) 'Congé sans solde : ${fcfa(s.conges)}'].join('\n'),
+                                                child: Text('− ${fcfa(s.avances + s.conges, unite: false)} auto', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: finOrange)),
+                                              )
+                                            : const Text('—', style: TextStyle(color: finGris)),
+                                      ),
+                                      const SizedBox(width: 6),
                                       SizedBox(
                                         width: 110,
                                         child: s.statut == 'paye'
