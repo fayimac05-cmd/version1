@@ -395,7 +395,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
               ...[
                 l(FkChamp(libelle: 'Montant (FCFA)', requis: true, controller: _montant, type: TextInputType.number, suffixe: 'FCFA')),
                 if (_type == 'recette')
-                  l(FkSelect<String>(libelle: 'Mode de paiement', valeur: _mode, options: kModes.keys.toList(), texte: (v) => kModes[v] ?? v, onChange: (v) => setState(() => _mode = v)))
+                  l(FkSelect<String>(libelle: 'Mode de paiement', valeur: _mode, options: FinParams.modes(kModes.keys), texte: (v) => kModes[v] ?? v, onChange: (v) => setState(() => _mode = v)))
                 else
                   l(FkChamp(libelle: 'Référence', controller: _reference, indice: 'DEP-2026-001')),
                 if (_type == 'recette') l(FkChamp(libelle: 'Référence', controller: _reference, indice: 'REC-2026-001')),

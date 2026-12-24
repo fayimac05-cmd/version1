@@ -393,7 +393,7 @@ class _FinanceVuePageState extends State<FinanceVuePage> {
         const SizedBox(height: 14),
         Center(
           child: FilledButton.icon(
-            onPressed: () => finMessage(context, 'La page « Paramètres financiers » arrive bientôt.'),
+            onPressed: widget.onAller == null ? null : () => widget.onAller!('parametres'),
             icon: const Icon(Icons.settings_rounded, size: 18),
             label: const Text('Aller aux paramètres'),
             style: FilledButton.styleFrom(backgroundColor: fkBleuVif, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),

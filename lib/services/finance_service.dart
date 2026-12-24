@@ -18,6 +18,29 @@ class FinDroits {
   static bool peut(String action) => admin || caps.contains(action);
 }
 
+/// Paramètres financiers chargés une fois à l'ouverture (moyens de paiement actifs).
+class FinParams {
+  FinParams._();
+  static Set<String>? _actifs;
+  static Future<void> charger() async {
+    final r = await FinanceService.parametres();
+    if (r['success'] == true) {
+      final l = (r['parametres']?['moyens'] as List?) ?? const [];
+      _actifs = {for (final m in l) if (m['actif'] != false) '${m['cle']}'};
+    }
+  }
+  static void memoriser(Map<String, dynamic> parametres) {
+    final l = (parametres['moyens'] as List?) ?? const [];
+    _actifs = {for (final m in l) if (m['actif'] != false) '${m['cle']}'};
+  }
+  /// Garde seulement les moyens de paiement actifs (tous si les paramètres ne sont pas chargés).
+  static List<String> modes(Iterable<String> tous) {
+    final a = _actifs;
+    final l = tous.where((k) => a == null || a.contains(k)).toList();
+    return l.isEmpty ? tous.toList() : l;
+  }
+}
+
 class FinanceService {
   FinanceService._();
 
@@ -131,6 +154,11 @@ class FinanceService {
       _appel('POST', '/versements/$id/annuler', corps: {'motif': motif});
   static Future<Map<String, dynamic>> recu(dynamic versementId, {bool apercu = false}) =>
       _appel('GET', '/versements/$versementId/recu', requete: apercu ? {'apercu': '1'} : null);
+  static Future<Map<String, dynamic>> parametres() => _appel('GET', '/parametres');
+  static Future<Map<String, dynamic>> enregistrerParametres(Map<String, dynamic> p) => _appel('PUT', '/parametres', corps: {'parametres': p});
+  static Future<Map<String, dynamic>> reinitialiserParametres() => _appel('POST', '/parametres/reinitialiser');
+  static Future<Map<String, dynamic>> historiqueParametres() => _appel('GET', '/parametres/historique');
+  static Future<Map<String, dynamic>> appliquerBlocageAuto() => _appel('POST', '/parametres/blocage-auto');
   static Future<Map<String, dynamic>> recusResume() => _appel('GET', '/recus/resume');
   static Future<Map<String, dynamic>> noterRapport(String type, String nom) =>
       _appel('POST', '/rapports/log', corps: {'type': type, 'nom': nom});
