@@ -248,7 +248,7 @@ class _FinanceCaisseJourPageState extends State<FinanceCaisseJourPage> {
         for (final c in _clotures)
           [
             fkCell(dateFr(c['date_caisse']), gras: true),
-            fkCell('${c['caissier'] ?? ''}'),
+            fkCell('${c['caissier_nom'] ?? c['caissier'] ?? ''}'),
             fkCell(fcfa(c['attendu_especes'])),
             fkCell(fcfa(c['compte_especes'])),
             finNum(c['ecart']) == 0
