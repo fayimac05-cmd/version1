@@ -154,6 +154,8 @@ class FinanceService {
       _appel('POST', '/versements/$id/annuler', corps: {'motif': motif});
   static Future<Map<String, dynamic>> recu(dynamic versementId, {bool apercu = false}) =>
       _appel('GET', '/versements/$versementId/recu', requete: apercu ? {'apercu': '1'} : null);
+  static Future<Map<String, dynamic>> budgets(String? annee) => _appel('GET', '/budgets', requete: annee == null ? null : {'annee': annee});
+  static Future<Map<String, dynamic>> enregistrerBudgets(String? annee, Map<String, num> b) => _appel('PUT', '/budgets${annee == null ? '' : '?annee=$annee'}', corps: {'budgets': b});
   static Future<Map<String, dynamic>> parametres() => _appel('GET', '/parametres');
   static Future<Map<String, dynamic>> enregistrerParametres(Map<String, dynamic> p) => _appel('PUT', '/parametres', corps: {'parametres': p});
   static Future<Map<String, dynamic>> reinitialiserParametres() => _appel('POST', '/parametres/reinitialiser');

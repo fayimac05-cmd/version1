@@ -145,6 +145,22 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
     if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
   }
 
+  Future<void> _gererBudgets() async {
+    final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _DialogBudgets(annee: widget.annee, libelles: _libelles));
+    if (ok == true && mounted) finMessage(context, 'Budgets enregistrés.');
+  }
+
+  // Après une dépense : prévient si la catégorie dépasse son budget de l'année.
+  Future<void> _alerteBudget(String cat) async {
+    final r = await FinanceService.budgets(widget.annee);
+    if (!mounted || r['success'] != true) return;
+    for (final c in (r['categories'] as List? ?? const [])) {
+      if (c['cle'] == cat && finNum(c['budget']) > 0 && finNum(c['depense']) > finNum(c['budget'])) {
+        finMessage(context, 'Attention : le budget « ${_libelles[cat] ?? cat} » est dépassé (${fcfa(c['depense'])} sur ${fcfa(c['budget'])}).', erreur: true);
+      }
+    }
+  }
+
   Future<void> _enregistrer() async {
     final m = int.tryParse(_montant.text.replaceAll(' ', ''));
     if (_libelle.text.trim().isEmpty) {
@@ -180,6 +196,7 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
     setState(() => _envoi = false);
     if (r['success'] == true) {
       finMessage(context, 'Dépense enregistrée.');
+      _alerteBudget(_categorie);
       _libelle.clear();
       _montant.clear();
       _observation.clear();
@@ -650,8 +667,141 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
             Row(children: [
               Expanded(child: FkTuile(icone: Icons.bar_chart_rounded, libelle: 'Voir le détail par catégorie', onTap: _detailCategories)),
               const SizedBox(width: 10),
-              Expanded(child: FkTuile(icone: Icons.settings_rounded, libelle: 'Gérer les budgets', onTap: () => finMessage(context, 'La gestion des budgets arrive bientôt.'))),
+              Expanded(child: FkTuile(icone: Icons.settings_rounded, libelle: 'Gérer les budgets', onTap: _gererBudgets)),
             ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+
+// ═══ Budgets par catégorie ══════════════════════════════════════
+class _DialogBudgets extends StatefulWidget {
+  final String? annee;
+  final Map<String, String> libelles;
+  const _DialogBudgets({required this.annee, required this.libelles});
+  @override
+  State<_DialogBudgets> createState() => _DialogBudgetsState();
+}
+
+class _DialogBudgetsState extends State<_DialogBudgets> {
+  List<Map<String, dynamic>> _cats = [];
+  final Map<String, TextEditingController> _champs = {};
+  bool _charge = true;
+  bool _envoi = false;
+  String? _erreur;
+
+  bool get _peutModifier => FinDroits.peut('grille');
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _champs.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _init() async {
+    final r = await FinanceService.budgets(widget.annee);
+    if (!mounted) return;
+    if (r['success'] != true) {
+      setState(() {
+        _charge = false;
+        _erreur = '${r['message']}';
+      });
+      return;
+    }
+    final l = ((r['categories'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    for (final c in l) {
+      final b = finNum(c['budget']).round();
+      _champs['${c['cle']}'] = TextEditingController(text: b == 0 ? '' : '$b');
+    }
+    setState(() {
+      _cats = l;
+      _charge = false;
+      _erreur = r['table_manquante'] == true ? "La table des budgets n'existe pas encore : lance le SQL dans Supabase avant d'enregistrer." : null;
+    });
+  }
+
+  num _budget(String cle) => num.tryParse(_champs[cle]?.text.replaceAll(RegExp(r'[^0-9]'), '') ?? '') ?? 0;
+
+  Future<void> _enregistrer() async {
+    setState(() => _envoi = true);
+    final r = await FinanceService.enregistrerBudgets(widget.annee, {for (final c in _cats) '${c['cle']}': _budget('${c['cle']}')});
+    if (!mounted) return;
+    setState(() => _envoi = false);
+    if (r['success'] == true) {
+      Navigator.pop(context, true);
+    } else {
+      finMessage(context, '${r['message']}', erreur: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    num totBudget = 0, totDepense = 0;
+    for (final c in _cats) {
+      totBudget += _budget('${c['cle']}');
+      totDepense += finNum(c['depense']);
+    }
+    return AlertDialog(
+      title: Text('Budgets des dépenses — ${widget.annee ?? ''}'),
+      content: SizedBox(
+        width: 620,
+        height: 480,
+        child: _charge
+            ? const Center(child: CircularProgressIndicator())
+            : Column(children: [
+                FkInfo(_peutModifier ? "Fixe un budget annuel par catégorie (laisse vide si aucun). La barre montre la part déjà dépensée cette année. Une alerte s'affiche à l'enregistrement d'une dépense qui dépasse son budget." : 'Lecture seule : seul le Responsable Finance peut modifier les budgets.'),
+                if (_erreur != null) ...[const SizedBox(height: 6), Text(_erreur!, style: const TextStyle(color: finRouge, fontWeight: FontWeight.w700))],
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView(children: [
+                    for (final c in _cats) _ligne(c),
+                  ]),
+                ),
+                const Divider(),
+                Row(children: [
+                  Expanded(child: Text('Budget total : ${fcfa(totBudget)}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Text('Dépensé : ${fcfa(totDepense)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+              ]),
+      ),
+      actions: [
+        TextButton(onPressed: _envoi ? null : () => Navigator.pop(context, false), child: Text(_peutModifier ? 'Annuler' : 'Fermer')),
+        if (_peutModifier) FilledButton(onPressed: (_envoi || _charge) ? null : _enregistrer, child: Text(_envoi ? 'Enregistrement…' : 'Enregistrer')),
+      ],
+    );
+  }
+
+  Widget _ligne(Map<String, dynamic> c) {
+    final cle = '${c['cle']}';
+    final depense = finNum(c['depense']);
+    final budget = _budget(cle);
+    final part = budget > 0 ? (depense / budget).toDouble() : 0.0;
+    final couleur = part > 1 ? finRouge : (part >= 0.8 ? finOrange : finVert);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        SizedBox(width: 150, child: Text(widget.libelles[cle] ?? '${c['label']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+        SizedBox(
+          width: 130,
+          child: TextField(controller: _champs[cle], enabled: _peutModifier, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: fkDeco(indice: 'Budget', suffixe: 'FCFA', grise: !_peutModifier)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: budget > 0 ? part.clamp(0.0, 1.0).toDouble() : 0, minHeight: 8, backgroundColor: const Color(0xFFE5EAF3), valueColor: AlwaysStoppedAnimation<Color>(couleur))),
+            const SizedBox(height: 3),
+            Text(budget > 0 ? '${fcfa(depense)} dépensés (${(part * 100).round()} %)${part > 1 ? ' — dépassé' : ''}' : '${fcfa(depense)} dépensés — pas de budget', style: TextStyle(fontSize: 11.5, color: part > 1 ? finRouge : finGris, fontWeight: part > 1 ? FontWeight.w800 : FontWeight.w500)),
           ]),
         ),
       ]),
