@@ -92,7 +92,7 @@ class _AdminFinancesCaisseState extends State<AdminFinancesCaisse> {
 
   // Un étudiant se présente au guichet : on le cherche, on saisit le paiement, on imprime le reçu.
   Future<void> _nouvelEncaissement() async {
-    final etu = await finFeuille<Map<String, dynamic>>(context, titre: 'Qui paie ?', contenu: (c) => const _SelecteurEtudiant());
+    final etu = await finFeuille<Map<String, dynamic>>(context, titre: 'Qui paie ?', contenu: (c) => const SelecteurEtudiantGuichet());
     if (etu == null || !mounted) return;
     final id = await finFeuille<dynamic>(
       context,
@@ -626,13 +626,13 @@ class _AdminFinancesJournalState extends State<AdminFinancesJournal> {
 
 
 // ═══ Recherche d'un étudiant au guichet ════════════════════════
-class _SelecteurEtudiant extends StatefulWidget {
-  const _SelecteurEtudiant();
+class SelecteurEtudiantGuichet extends StatefulWidget {
+  const SelecteurEtudiantGuichet();
   @override
-  State<_SelecteurEtudiant> createState() => _SelecteurEtudiantState();
+  State<SelecteurEtudiantGuichet> createState() => SelecteurEtudiantGuichetState();
 }
 
-class _SelecteurEtudiantState extends State<_SelecteurEtudiant> {
+class SelecteurEtudiantGuichetState extends State<SelecteurEtudiantGuichet> {
   final TextEditingController _q = TextEditingController();
   Timer? _attente;
   List<Map<String, dynamic>> _res = [];

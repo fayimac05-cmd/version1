@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../pages/finance_kit.dart';
 import '../pages/finance_ui.dart';
 import '../services/finance_service.dart';
-import 'admin_finances_caisse.dart';
+import 'finance_caisse_jour_page.dart';
 
 const _mobiles = ['orange_money', 'moov_money', 'wave', 'mtn_momo'];
 
@@ -232,7 +232,7 @@ class _FinanceEncaissementsPageState extends State<FinanceEncaissementsPage> {
   }
 
   Future<void> _ouvrirCaisseDuJour() async {
-    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Caisse du jour et clôture')), body: const AdminFinancesCaisse())));
+    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const FinanceCaisseJourPage()));
     if (mounted) _recharger();
   }
 
