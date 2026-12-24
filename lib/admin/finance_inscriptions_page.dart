@@ -6,6 +6,10 @@
 // Règle : un nouvel étudiant est inscrit ET son premier paiement est encaissé en même temps
 // (au minimum les frais d'inscription de la grille ; dérogation réservée au Responsable Finance).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../pages/finance_kit.dart';
 import '../pages/finance_ui.dart';
 import '../services/finance_service.dart';
@@ -60,6 +64,8 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
   // Liste
   List<Map<String, dynamic>> _liste = [];
   String _filtreType = '';
+  String _filtreFiliere = '';
+  String _filtreNiveau = '';
   final _recherche = TextEditingController();
 
   @override
@@ -887,6 +893,129 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
   }
 
   // ── Onglet 3 : Liste ────────────────────────────────────────
+  List<Map<String, dynamic>> get _listeFiltree {
+    final l = _liste.where((e) {
+      if (_filtreFiliere.isNotEmpty && '${e['filiere_nom'] ?? ''}' != _filtreFiliere) return false;
+      if (_filtreNiveau.isNotEmpty && '${e['niveau'] ?? ''}' != _filtreNiveau) return false;
+      return true;
+    }).toList();
+    l.sort((a, b) => _nomComplet(a).toLowerCase().compareTo(_nomComplet(b).toLowerCase()));
+    return l;
+  }
+
+  List<String> _valeursDistinctes(String cle) {
+    final v = <String>{for (final e in _liste) if ('${e[cle] ?? ''}'.isNotEmpty) '${e[cle]}'}.toList()..sort();
+    return v;
+  }
+
+  String get _titreListe {
+    final f = [
+      if (_filtreFiliere.isNotEmpty) _filtreFiliere,
+      if (_filtreNiveau.isNotEmpty) _filtreNiveau,
+    ];
+    return f.isEmpty ? 'Tous les étudiants inscrits' : f.join(' - ');
+  }
+
+  Future<void> _imprimerListe() async {
+    final l = _listeFiltree;
+    if (l.isEmpty) {
+      finMessage(context, 'Aucun étudiant à imprimer avec ces filtres.', erreur: true);
+      return;
+    }
+    final doc = pw.Document();
+    pw.Widget cell(String t, {bool gras = false}) => pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          child: pw.Text(finL1(t), style: pw.TextStyle(fontSize: 8.5, fontWeight: gras ? pw.FontWeight.bold : pw.FontWeight.normal)),
+        );
+    final entetes = ['N°', 'Matricule', 'Nom et prenoms', 'Filiere', 'Niveau', 'Type', 'Date', 'Montant verse'];
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(24),
+      build: (c) => [
+        pw.Text('Liste des etudiants inscrits', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+        pw.Text(finL1('Annee ${widget.annee ?? ''}  -  $_titreListe  -  ${l.length} etudiant${l.length > 1 ? 's' : ''}'),
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+        pw.SizedBox(height: 10),
+        pw.Table(
+          border: pw.TableBorder.all(width: 0.4, color: PdfColors.grey500),
+          columnWidths: const {
+            0: pw.FixedColumnWidth(26),
+            1: pw.FixedColumnWidth(80),
+            2: pw.FlexColumnWidth(4),
+            3: pw.FlexColumnWidth(4),
+            4: pw.FixedColumnWidth(55),
+            5: pw.FixedColumnWidth(65),
+            6: pw.FixedColumnWidth(55),
+            7: pw.FixedColumnWidth(70),
+          },
+          children: [
+            pw.TableRow(decoration: const pw.BoxDecoration(color: PdfColors.grey300), children: [for (final t in entetes) cell(t, gras: true)]),
+            for (var i = 0; i < l.length; i++)
+              pw.TableRow(children: [
+                cell('${i + 1}'),
+                cell('${l[i]['matricule'] ?? ''}'),
+                cell(_nomComplet(l[i]).toUpperCase(), gras: true),
+                cell('${l[i]['filiere_nom'] ?? ''}'),
+                cell('${l[i]['niveau'] ?? ''}'),
+                cell(l[i]['type'] == 'reinscription' ? 'Reinscription' : 'Nouvelle'),
+                cell(dateFr(l[i]['created_at'])),
+                cell(fcfa(l[i]['montant_verse'], unite: false)),
+              ]),
+          ],
+        ),
+      ],
+    ));
+    final d = DateTime.now();
+    String d2(int n) => n.toString().padLeft(2, '0');
+    final suffixe = _titreListe.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final fichier = 'etudiants_inscrits_${finL1(suffixe)}_${d.year}-${d2(d.month)}-${d2(d.day)}.pdf';
+    final octets = await doc.save();
+    if (!mounted) return;
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Liste des étudiants inscrits'),
+        content: Text('$_titreListe — ${l.length} étudiant${l.length > 1 ? 's' : ''}.\nQue voulez-vous faire avec ce document ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(ctx, 'pdf'), icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Télécharger PDF')),
+          FilledButton.icon(onPressed: () => Navigator.pop(ctx, 'imprimer'), icon: const Icon(Icons.print_rounded, size: 18), label: const Text('Imprimer')),
+        ],
+      ),
+    );
+    if (choix == 'pdf') {
+      await Printing.sharePdf(bytes: octets, filename: fichier);
+    } else if (choix == 'imprimer') {
+      await Printing.layoutPdf(onLayout: (_) async => octets, name: fichier);
+    }
+  }
+
+  Future<void> _copierListe() async {
+    final l = _listeFiltree;
+    if (l.isEmpty) {
+      finMessage(context, 'Aucun étudiant à copier avec ces filtres.', erreur: true);
+      return;
+    }
+    String c(dynamic v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
+    final b = StringBuffer('N;Matricule;Nom;Prenoms;Filiere;Niveau;Type;Date;Montant verse;Statut\n');
+    for (var i = 0; i < l.length; i++) {
+      b.writeln([
+        i + 1,
+        c(l[i]['matricule']),
+        c(l[i]['nom']),
+        c(l[i]['prenoms']),
+        c(l[i]['filiere_nom']),
+        c(l[i]['niveau']),
+        l[i]['type'] == 'reinscription' ? 'Reinscription' : 'Nouvelle',
+        dateFr(l[i]['created_at']),
+        finNum(l[i]['montant_verse']).round(),
+        l[i]['statut'] == 'payee' ? 'Payee' : 'En attente',
+      ].join(';'));
+    }
+    await Clipboard.setData(ClipboardData(text: b.toString()));
+    if (mounted) finMessage(context, 'Liste copiée (${l.length} étudiants) : colle-la dans Excel (Ctrl+V).');
+  }
+
   List<Widget> _vueListe() {
     Widget filtre(String valeur, String t) => ChoiceChip(
           label: Text(t),
@@ -896,11 +1025,15 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
             _chargerListe();
           },
         );
+    final filieres = ['', ..._valeursDistinctes('filiere_nom')];
+    final niveaux = ['', ..._valeursDistinctes('niveau')];
+    final vue = _listeFiltree;
     return [
       FkPanneau(
         titre: 'Liste des inscriptions',
         icone: Icons.view_list_rounded,
         padding: EdgeInsets.zero,
+        action: Text('${vue.length} étudiant${vue.length > 1 ? 's' : ''}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.all(12),
@@ -918,7 +1051,46 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
               ),
             ]),
           ),
-          _tableInscriptions(_liste, vide: 'Aucune inscription pour ces filtres.'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              SizedBox(
+                width: 320,
+                child: FkSelect<String>(
+                  libelle: '',
+                  valeur: filieres.contains(_filtreFiliere) ? _filtreFiliere : '',
+                  options: filieres,
+                  texte: (v) => v.isEmpty ? 'Toutes les filières' : v,
+                  icone: Icons.school_rounded,
+                  onChange: (v) => setState(() => _filtreFiliere = v),
+                ),
+              ),
+              SizedBox(
+                width: 200,
+                child: FkSelect<String>(
+                  libelle: '',
+                  valeur: niveaux.contains(_filtreNiveau) ? _filtreNiveau : '',
+                  options: niveaux,
+                  texte: (v) => v.isEmpty ? 'Tous les niveaux' : v,
+                  icone: Icons.stairs_rounded,
+                  onChange: (v) => setState(() => _filtreNiveau = v),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _imprimerListe,
+                icon: const Icon(Icons.print_rounded, size: 19),
+                label: const Text('Imprimer / PDF', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: fkBleuVif, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15)),
+              ),
+              OutlinedButton.icon(
+                onPressed: _copierListe,
+                icon: const Icon(Icons.table_chart_rounded, size: 19),
+                label: const Text('Copier pour Excel', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15)),
+              ),
+            ]),
+          ),
+          _tableInscriptions(vue, vide: 'Aucune inscription pour ces filtres.'),
         ]),
       ),
     ];
