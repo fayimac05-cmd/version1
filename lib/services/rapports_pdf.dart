@@ -350,7 +350,7 @@ Future<void> exporterBulletinsClasse({
 // LISTE DES ÉTUDIANTS (vue administration) : établissement entier ou une filière
 // ════════════════════════════════════════════════════════════════════════
 
-/// [etudiants] : liste de {matricule, nom, prenoms, filiere, niveau, domaine}.
+/// [etudiants] : liste de {nom, prenoms, filiere, niveau, domaine} (le matricule n'est pas imprimé).
 /// [filiere] null = liste générale de l'établissement ; sinon une seule filière.
 /// Les étudiants sont regroupés par filière puis par niveau, un tableau par groupe.
 Future<void> exporterListeEtudiants({
@@ -430,19 +430,22 @@ Future<void> exporterListeEtudiants({
             pw.Table(
               border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
               columnWidths: const {
-                0: pw.FlexColumnWidth(2.4),
-                1: pw.FlexColumnWidth(2.4),
-                2: pw.FlexColumnWidth(3.2),
+                0: pw.FixedColumnWidth(28),
+                1: pw.FlexColumnWidth(2.6),
+                2: pw.FlexColumnWidth(3),
+                3: pw.FlexColumnWidth(2.6),
               },
               children: [
-                _enteteTable(['Matricule', 'Nom', 'Prénom(s)']),
+                // Liste remise aux professeurs / étudiants : ni matricule, ni montant ; colonne de signature (émargement).
+                _enteteTable(['N°', 'Nom', 'Prénom(s)', 'Signature'], centres: {0}),
                 for (var i = 0; i < lst.length; i++)
                   pw.TableRow(
                     decoration: pw.BoxDecoration(color: i.isOdd ? _fond : PdfColors.white),
                     children: [
-                      _cell(cle(lst[i], 'matricule')),
+                      _cell('${i + 1}', align: pw.TextAlign.center),
                       _cell(cle(lst[i], 'nom'), gras: true),
                       _cell(cle(lst[i], 'prenoms')),
+                      pw.SizedBox(height: 27),
                     ],
                   ),
               ],

@@ -1088,12 +1088,13 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
           ),
           pw.SizedBox(height: 4),
           pw.TableHelper.fromTextArray(
-            headers: const ['N°', 'Nom', 'Prenom(s)'],
+            headers: const ['N°', 'Nom', 'Prenom(s)', 'Signature'],
             data: [
               for (var i = 0; i < groupes[cle]!.length; i++)
-                ['${i + 1}', finL1('${groupes[cle]![i]['nom'] ?? ''}'.toUpperCase()), finL1('${groupes[cle]![i]['prenoms'] ?? ''}')],
+                ['${i + 1}', finL1('${groupes[cle]![i]['nom'] ?? ''}'.toUpperCase()), finL1('${groupes[cle]![i]['prenoms'] ?? ''}'), ''],
             ],
-            columnWidths: const {0: pw.FixedColumnWidth(30), 1: pw.FlexColumnWidth(3), 2: pw.FlexColumnWidth(4)},
+            columnWidths: const {0: pw.FixedColumnWidth(26), 1: pw.FlexColumnWidth(3), 2: pw.FlexColumnWidth(3.4), 3: pw.FlexColumnWidth(3)},
+            cellHeight: 28,
             border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: bleu),
