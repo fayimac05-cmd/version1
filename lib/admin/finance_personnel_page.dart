@@ -137,7 +137,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
     }).toList();
   }
 
-  String _salaireTexte(Map<String, dynamic> e) => e['mode_paiement'] == 'horaire' ? '${fcfa(e['salaire'], unite: false)} FCFA/h' : fcfa(e['salaire']);
+  String _salaireTexte(Map<String, dynamic> e) => finNum(e['salaire']) <= 0 ? 'À définir' : e['mode_paiement'] == 'horaire' ? '${fcfa(e['salaire'], unite: false)} FCFA/h' : fcfa(e['salaire']);
 
   void _choisir(Map<String, dynamic> e) {
     setState(() {
@@ -163,6 +163,20 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
     if (r['success'] == true) {
       finMessage(context, r['desactive'] == true ? 'Employé désactivé (il a des salaires enregistrés).' : 'Employé supprimé.');
       if ('${e['id']}' == '$_selId') _selId = null;
+      await _recharger();
+    } else {
+      finMessage(context, '${r['message']}', erreur: true);
+    }
+  }
+
+  Future<void> _importer() async {
+    final n = (_kpis['a_importer'] as num?)?.toInt() ?? 0;
+    final oui = await finConfirmer(context, 'Importer les comptes existants ?', "$n compte(s) d'administrateurs et de professeurs seront ajoutés au personnel. Les salaires restent « À définir » : tu les renseignes ensuite avec le bouton de modification.", oui: 'Importer');
+    if (oui != true) return;
+    final r = await FinanceService.importerComptes();
+    if (!mounted) return;
+    if (r['success'] == true) {
+      finMessage(context, '${r['importes']} compte(s) ajouté(s) au personnel.');
       await _recharger();
     } else {
       finMessage(context, '${r['message']}', erreur: true);
@@ -374,6 +388,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
             const SizedBox(height: 12),
             _selecteurMois(),
             const SizedBox(height: 12),
+            if (((_kpis['a_importer'] as num?)?.toInt() ?? 0) > 0) ...[_bandeauImport(), const SizedBox(height: 12)],
             _kpiRangee(),
             const SizedBox(height: 16),
             if (large)
@@ -386,6 +401,21 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
           ]),
         );
       }),
+    );
+  }
+
+  Widget _bandeauImport() {
+    final n = (_kpis['a_importer'] as num?)?.toInt() ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFE3EEFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: fkBleuVif.withValues(alpha: 0.4))),
+      child: Row(children: [
+        const Icon(Icons.group_add_rounded, color: fkBleuVif),
+        const SizedBox(width: 10),
+        Expanded(child: Text("$n compte${n > 1 ? 's' : ''} existant${n > 1 ? 's' : ''} (administration, professeurs) ne ${n > 1 ? 'sont' : 'est'} pas encore dans le personnel.", style: const TextStyle(fontWeight: FontWeight.w700))),
+        const SizedBox(width: 10),
+        FilledButton.icon(onPressed: _importer, icon: const Icon(Icons.download_done_rounded, size: 18), label: const Text('Importer les comptes')),
+      ]),
     );
   }
 

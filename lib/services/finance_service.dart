@@ -160,6 +160,7 @@ class FinanceService {
   static Future<Map<String, dynamic>> historiqueParametres() => _appel('GET', '/parametres/historique');
   static Future<Map<String, dynamic>> appliquerBlocageAuto() => _appel('POST', '/parametres/blocage-auto');
   static Future<Map<String, dynamic>> personnel(String mois) => _appel('GET', '/personnel', requete: {'mois': mois});
+  static Future<Map<String, dynamic>> importerComptes() => _appel('POST', '/personnel/importer');
   static Future<Map<String, dynamic>> creerEmploye(Map<String, dynamic> e) => _appel('POST', '/personnel', corps: e);
   static Future<Map<String, dynamic>> modifierEmploye(dynamic id, Map<String, dynamic> e) => _appel('PUT', '/personnel/$id', corps: e);
   static Future<Map<String, dynamic>> supprimerEmploye(dynamic id) => _appel('DELETE', '/personnel/$id');
