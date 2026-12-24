@@ -467,7 +467,7 @@ class _FinanceParametresPageState extends State<FinanceParametresPage> {
             FkSelect<int>(libelle: '', valeur: (rb['jours'] as num).toInt(), options: const [1, 2, 3, 5, 7, 10], texte: (v) => '$v jour${v > 1 ? 's' : ''} avant', onChange: (v) => setState(() => rb['jours'] = v))),
         _ligneNotif('Avertir après paiement réussi', pr['actif'] == true, (v) => setState(() => pr['actif'] = v),
             FkSelect<String>(libelle: '', valeur: '${pr['canal']}', options: _canaux.keys.toList(), texte: (v) => _canaux[v] ?? v, onChange: (v) => setState(() => pr['canal'] = v))),
-        const FkInfo("Seul « Avertir après paiement réussi » agit déjà (il active ou coupe la notification envoyée à l'étudiant). Les relances se lancent depuis « Impayés & relances »."),
+        const FkInfo("« Avertir après paiement réussi » agit toujours. « Notifier les parents en cas d'impayé » (relance hebdomadaire) et « Rappel avant blocage » agissent chaque matin quand le blocage automatique est activé (onglet Règles de blocage). Les relances manuelles se lancent depuis « Impayés & relances »."),
       ]),
     );
   }
@@ -512,7 +512,7 @@ class _FinanceParametresPageState extends State<FinanceParametresPage> {
             ),
           ),
         const SizedBox(height: 10),
-        const FkInfo("Le message est celui que l'étudiant voit quand ses notes sont bloquées. « Appliquer le blocage maintenant » bloque les étudiants dont le retard dépasse le délai de tolérance. Le blocage automatique n'est pas encore planifié : il s'applique à la demande."),
+        const FkInfo("Le message est celui que l'étudiant voit quand ses notes sont bloquées. « Appliquer le blocage maintenant » agit tout de suite. Avec « Blocage automatique : Activé », le serveur fait le travail seul chaque matin vers 8 h : il envoie le rappel avant blocage, bloque les étudiants dont le retard dépasse le délai de tolérance, et relance une fois par semaine les impayés selon les options de notifications. Chaque passage est noté dans l'historique des paramètres."),
       ]),
     );
   }
