@@ -159,6 +159,14 @@ class FinanceService {
   static Future<Map<String, dynamic>> reinitialiserParametres() => _appel('POST', '/parametres/reinitialiser');
   static Future<Map<String, dynamic>> historiqueParametres() => _appel('GET', '/parametres/historique');
   static Future<Map<String, dynamic>> appliquerBlocageAuto() => _appel('POST', '/parametres/blocage-auto');
+  static Future<Map<String, dynamic>> personnel(String mois) => _appel('GET', '/personnel', requete: {'mois': mois});
+  static Future<Map<String, dynamic>> creerEmploye(Map<String, dynamic> e) => _appel('POST', '/personnel', corps: e);
+  static Future<Map<String, dynamic>> modifierEmploye(dynamic id, Map<String, dynamic> e) => _appel('PUT', '/personnel/$id', corps: e);
+  static Future<Map<String, dynamic>> supprimerEmploye(dynamic id) => _appel('DELETE', '/personnel/$id');
+  static Future<Map<String, dynamic>> salairesEmploye(dynamic id) => _appel('GET', '/personnel/$id/salaires');
+  static Future<Map<String, dynamic>> salairesMois(String mois) => _appel('GET', '/salaires/$mois');
+  static Future<Map<String, dynamic>> enregistrerSalaires(String mois, List<Map<String, dynamic>> lignes) => _appel('PUT', '/salaires/$mois', corps: {'lignes': lignes});
+  static Future<Map<String, dynamic>> verserSalaires(String mois, String mode) => _appel('POST', '/salaires/$mois/verser', corps: {'mode': mode});
   static Future<Map<String, dynamic>> recusResume() => _appel('GET', '/recus/resume');
   static Future<Map<String, dynamic>> noterRapport(String type, String nom) =>
       _appel('POST', '/rapports/log', corps: {'type': type, 'nom': nom});
