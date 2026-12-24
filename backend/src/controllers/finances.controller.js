@@ -1193,8 +1193,10 @@ const getClotures = wrap('getClotures', async (req, res) => {
   const fin = jourValide(req.query.au);
   const debut = req.query.du ? jourValide(req.query.du) : new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const r = await pool.query(
-    `SELECT * FROM finance_clotures WHERE etablissement_id = $1 AND date_caisse BETWEEN $2::date AND $3::date
-     ORDER BY date_caisse DESC, created_at DESC LIMIT 300`, [req.etablissementId, debut, fin]);
+    `SELECT c.*, COALESCE(u.email, c.caissier) AS caissier_nom
+       FROM finance_clotures c LEFT JOIN users u ON u.id::text = c.caissier
+      WHERE c.etablissement_id = $1 AND c.date_caisse BETWEEN $2::date AND $3::date
+      ORDER BY c.date_caisse DESC, c.created_at DESC LIMIT 300`, [req.etablissementId, debut, fin]);
   const ecarts = r.rows.reduce((s, l) => s + nombre(l.ecart), 0);
   res.json({ success: true, du: debut, au: fin, data: r.rows, total_ecarts: ecarts });
 });
