@@ -447,7 +447,7 @@ class _FinanceDepensesPageState extends State<FinanceDepensesPage> {
             ),
           ]),
           const SizedBox(height: 10),
-          FkSelect<String>(libelle: 'Mode de paiement', valeur: _mode, options: kModes.keys.toList(), icone: Icons.account_balance_wallet_outlined, texte: (v) => kModes[v] ?? v, onChange: (v) => setState(() => _mode = v)),
+          FkSelect<String>(libelle: 'Mode de paiement', valeur: _mode, options: FinParams.modes(kModes.keys), icone: Icons.account_balance_wallet_outlined, texte: (v) => kModes[v] ?? v, onChange: (v) => setState(() => _mode = v)),
           const SizedBox(height: 10),
           const FkLibelle('Pièce justificative', requis: true),
           Row(children: [

@@ -365,7 +365,7 @@ class _FinanceEncaissementsPageState extends State<FinanceEncaissementsPage> {
           libelle: 'Moyen de paiement',
           requis: true,
           valeur: _mode,
-          options: kModes.keys.toList(),
+          options: FinParams.modes(kModes.keys),
           icone: Icons.phone_android_rounded,
           texte: (v) => kModes[v] ?? v,
           onChange: (v) => setState(() => _mode = v),

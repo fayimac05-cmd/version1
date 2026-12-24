@@ -23,6 +23,7 @@ import 'finance_caisse_page.dart';
 import 'finance_encaissements_page.dart';
 import 'finance_depenses_page.dart';
 import 'finance_recus_page.dart';
+import 'finance_parametres_page.dart';
 
 class _Entree {
   final String cle;
@@ -44,6 +45,7 @@ const List<_Entree> _toutesLesEntrees = [
   _Entree('depenses', 'Dépenses', Icons.add_card_rounded, ['depenses']),
   _Entree('journal', 'Caisse & Journal', Icons.account_balance_wallet_rounded, ['journal', 'depenses']),
   _Entree('recus', 'Reçus & Rapports', Icons.description_rounded, ['recu', 'rapport']),
+  _Entree('parametres', 'Paramètres financiers', Icons.settings_rounded, ['grille', 'grille_lecture']),
 ];
 
 class FinanceShell extends StatefulWidget {
@@ -93,6 +95,7 @@ class _FinanceShellState extends State<FinanceShell> {
       for (final e in _toutesLesEntrees)
         if (e.actions.any(FinDroits.peut)) e,
     ];
+    FinParams.charger();
     await _chargerAnnees();
     if (!mounted) return;
     setState(() => _pret = true);
@@ -168,6 +171,8 @@ class _FinanceShellState extends State<FinanceShell> {
         );
       case 'depenses':
         return FinanceDepensesPage(key: ValueKey('dep$_annee'), annee: _annee);
+      case 'parametres':
+        return FinanceParametresPage(key: ValueKey('par$_annee'), annee: _annee);
       case 'recus':
         return FinanceRecusPage(key: ValueKey('rec$_annee'), annee: _annee);
     }
