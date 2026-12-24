@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../config/etablissement_config.dart';
 import '../pages/finance_kit.dart';
 import '../pages/finance_ui.dart';
 import '../services/finance_service.dart';
@@ -990,6 +991,143 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
     }
   }
 
+  // Liste « officielle » à remettre aux professeurs ou aux étudiants : ni matricule, ni montant.
+  Future<void> _imprimerListeOfficielle() async {
+    final l = _listeFiltree;
+    if (l.isEmpty) {
+      finMessage(context, 'Aucun étudiant à imprimer avec ces filtres.', erreur: true);
+      return;
+    }
+    const bleu = PdfColor.fromInt(0xFF1E3A9E);
+    const bleuClair = PdfColor.fromInt(0xFFE6F0FB);
+    final cfg = EtablissementConfig.instance;
+    final nomEtab = cfg.nom.isEmpty ? 'ETABLISSEMENT' : cfg.nom.toUpperCase();
+    pw.ImageProvider? logo;
+    try {
+      if (cfg.logoUrl.isNotEmpty) logo = await networkImage(cfg.logoUrl);
+    } catch (_) {
+      logo = null;
+    }
+
+    // Regroupement par filière et niveau
+    final groupes = <String, List<Map<String, dynamic>>>{};
+    for (final e in l) {
+      final f = '${e['filiere_nom'] ?? ''}'.trim();
+      final n = '${e['niveau'] ?? ''}'.trim();
+      final cle = [if (f.isNotEmpty) f, if (n.isNotEmpty) n].join(' - ');
+      groupes.putIfAbsent(cle.isEmpty ? 'Etudiants' : cle, () => []).add(e);
+    }
+    final cles = groupes.keys.toList()..sort();
+    final niveaux = <String>{for (final e in l) if ('${e['niveau'] ?? ''}'.isNotEmpty) '${e['niveau']}'}.toList()..sort();
+    final filieres = <String>{for (final e in l) if ('${e['filiere_nom'] ?? ''}'.isNotEmpty) '${e['filiere_nom']}'};
+    final d = DateTime.now();
+    String d2(int n) => n.toString().padLeft(2, '0');
+    final date = '${d2(d.day)}/${d2(d.month)}/${d.year}';
+    final portee = _filtreFiliere.isNotEmpty || _filtreNiveau.isNotEmpty ? _titreListe : "Ensemble de l'etablissement";
+
+    pw.Widget info(String k, String v) => pw.RichText(
+          text: pw.TextSpan(children: [
+            pw.TextSpan(text: '$k : ', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9.5)),
+            pw.TextSpan(text: finL1(v), style: const pw.TextStyle(fontSize: 9.5)),
+          ]),
+        );
+
+    final doc = pw.Document();
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(28, 24, 28, 28),
+      footer: (c) => pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+        pw.Text('ScolarHub - liste des etudiants editee le $date', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+        pw.Text('Page ${c.pageNumber} / ${c.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+      ]),
+      build: (c) => [
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: bleu, width: 1), borderRadius: pw.BorderRadius.circular(10)),
+          child: pw.Column(children: [
+            if (logo != null) pw.SizedBox(height: 52, child: pw.Image(logo)),
+            pw.SizedBox(height: 8),
+            pw.Text(finL1(nomEtab), style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: bleu)),
+            pw.SizedBox(height: 10),
+            pw.Text('LISTE DES ETUDIANTS', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 3),
+            pw.Text(finL1('$portee'), style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey700)),
+          ]),
+        ),
+        pw.SizedBox(height: 12),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(10),
+          decoration: pw.BoxDecoration(color: PdfColors.grey100, border: pw.Border.all(color: PdfColors.grey400, width: 0.5), borderRadius: pw.BorderRadius.circular(6)),
+          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              info('Niveaux', niveaux.join(', ')),
+              pw.SizedBox(height: 4),
+              info('Effectif', '${l.length} etudiant(s)'),
+            ])),
+            pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              info('Filieres', '${filieres.length}'),
+              pw.SizedBox(height: 4),
+              info('Annee academique', '${widget.annee ?? ''}'.replaceAll('-', ' - ')),
+              pw.SizedBox(height: 4),
+              info('Edite le', date),
+            ])),
+          ]),
+        ),
+        for (final cle in cles) ...[
+          pw.SizedBox(height: 14),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: pw.BoxDecoration(color: bleuClair, borderRadius: pw.BorderRadius.circular(4)),
+            child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+              pw.Text(finL1(cle), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: bleu)),
+              pw.Text('${groupes[cle]!.length} etudiant(s)', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+            ]),
+          ),
+          pw.SizedBox(height: 4),
+          pw.TableHelper.fromTextArray(
+            headers: const ['N°', 'Nom', 'Prenom(s)'],
+            data: [
+              for (var i = 0; i < groupes[cle]!.length; i++)
+                ['${i + 1}', finL1('${groupes[cle]![i]['nom'] ?? ''}'.toUpperCase()), finL1('${groupes[cle]![i]['prenoms'] ?? ''}')],
+            ],
+            columnWidths: const {0: pw.FixedColumnWidth(30), 1: pw.FlexColumnWidth(3), 2: pw.FlexColumnWidth(4)},
+            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
+            headerDecoration: const pw.BoxDecoration(color: bleu),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
+          ),
+        ],
+      ],
+    ));
+
+    final suffixe = _titreListe.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final fichier = 'Liste_Etudiants_${finL1(suffixe)}_${d.year}-${d2(d.month)}-${d2(d.day)}.pdf';
+    final octets = await doc.save();
+    if (!mounted) return;
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Liste des étudiants'),
+        content: Text('$_titreListe — ${l.length} étudiant${l.length > 1 ? 's' : ''}.\nCe document ne montre ni matricule ni montant : il peut être remis aux professeurs ou aux étudiants.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(ctx, 'pdf'), icon: const Icon(Icons.download_rounded, size: 18), label: const Text('Télécharger PDF')),
+          FilledButton.icon(onPressed: () => Navigator.pop(ctx, 'imprimer'), icon: const Icon(Icons.print_rounded, size: 18), label: const Text('Imprimer')),
+        ],
+      ),
+    );
+    if (choix == 'pdf') {
+      await Printing.sharePdf(bytes: octets, filename: fichier);
+    } else if (choix == 'imprimer') {
+      await Printing.layoutPdf(onLayout: (_) async => octets, name: fichier);
+    }
+  }
+
   Future<void> _copierListe() async {
     final l = _listeFiltree;
     if (l.isEmpty) {
@@ -1077,10 +1215,16 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
                 ),
               ),
               FilledButton.icon(
+                onPressed: _imprimerListeOfficielle,
+                icon: const Icon(Icons.groups_rounded, size: 19),
+                label: const Text('Liste des étudiants (PDF)', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: fkBleuVif, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15)),
+              ),
+              OutlinedButton.icon(
                 onPressed: _imprimerListe,
                 icon: const Icon(Icons.print_rounded, size: 19),
-                label: const Text('Imprimer / PDF', style: TextStyle(fontWeight: FontWeight.w800)),
-                style: FilledButton.styleFrom(backgroundColor: fkBleuVif, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15)),
+                label: const Text('Détail avec montants', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15)),
               ),
               OutlinedButton.icon(
                 onPressed: _copierListe,
