@@ -23,6 +23,14 @@ String _libMois(String m) {
   return '${_moisNoms[(i - 1).clamp(0, 11).toInt()]} ${p[0]}';
 }
 
+String _libMoisCourt(String m) {
+  final p = m.split('-');
+  if (p.length != 2) return m;
+  const courts = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
+  final i = int.tryParse(p[1]) ?? 1;
+  return '${courts[(i - 1).clamp(0, 11).toInt()]} ${p[0]}';
+}
+
 String _moisPlus(String m, int d) {
   final p = m.split('-');
   var y = int.parse(p[0]);
@@ -581,7 +589,7 @@ class _FinancePersonnelPageState extends State<FinancePersonnelPage> {
         lignes: [
           for (final s in l)
             [
-              InkWell(onTap: () => setState(() => _bulletin = s), child: Text(_libMois('${s['mois']}').replaceAll(' 20', ' '), style: TextStyle(fontWeight: FontWeight.w800, color: identical(_bulletin, s) ? fkBleuVif : finTexte))),
+              InkWell(onTap: () => setState(() => _bulletin = s), child: Text(_libMoisCourt('${s['mois']}'), softWrap: false, style: TextStyle(fontWeight: FontWeight.w800, color: identical(_bulletin, s) ? fkBleuVif : finTexte))),
               fkCell(fcfa(s['brut'], unite: false)),
               fkCell(fcfa(s['retenues'], unite: false)),
               fkCell(fcfa(s['net'], unite: false), gras: true),
