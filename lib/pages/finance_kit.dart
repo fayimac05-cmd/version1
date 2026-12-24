@@ -355,7 +355,7 @@ class FkSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = valeur;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      FkLibelle(libelle, requis: requis),
+      if (libelle.isNotEmpty) FkLibelle(libelle, requis: requis),
       PopupMenuButton<T>(
         enabled: options.isNotEmpty,
         position: PopupMenuPosition.under,
