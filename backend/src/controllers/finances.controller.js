@@ -327,6 +327,15 @@ const getEtudiantDetail = wrap('getEtudiantDetail', async (req, res) => {
 });
 
 // ═══ ENCAISSEMENT (admin) ═══════════════════════════════════════════════════
+// Le caissier est parfois enregistré par son identifiant : on affiche son e-mail à la place.
+async function nomUtilisateur(valeur) {
+  if (!valeur) return null;
+  try {
+    const r = await pool.query('SELECT email FROM users WHERE id::text = $1', [String(valeur)]);
+    return (r.rows[0] && r.rows[0].email) || valeur;
+  } catch (e) { return valeur; }
+}
+
 async function creerRecu(client, versementId, annee) {
   const num = numeroRecu(annee, versementId);
   await client.query('UPDATE finance_versements SET numero_recu = $2 WHERE id = $1', [versementId, num]);
@@ -424,7 +433,7 @@ const getRecu = wrap('getRecu', async (req, res) => {
     numero: ver.numero_recu || numeroRecu(ver.annee_academique, ver.id), date: ver.confirmed_at || ver.created_at,
     montant: nombre(ver.montant), montant_lettres: enLettres(ver.montant),
     mode: LABELS_MODE[ver.mode] || ver.mode, reference: ver.reference || ver.transaction_id,
-    caissier: ver.canal === 'caisse' ? (ver.enregistre_par || null) : null, canal: ver.canal || 'caisse',
+    caissier: ver.canal === 'caisse' ? (await nomUtilisateur(ver.enregistre_par)) : null, canal: ver.canal || 'caisse',
     original: nb <= 1, duplicata_numero: nb <= 1 ? 0 : nb - 1,
     annee_academique: ver.annee_academique, etablissement: etab.rows[0] || {},
     etudiant: { nom: etu.nom, prenoms: etu.prenoms, matricule: etu.matricule, filiere: etu.filiere_nom, niveau: etu.niveau },
@@ -1216,13 +1225,14 @@ const getVersements = wrap('getVersements', async (req, res) => {
   else if (statut !== 'tous') w.push("v.statut = 'reussi'");
   else w.push("v.statut IN ('reussi','annule')");
   const r = await pool.query(
-    `SELECT v.id, v.montant, v.mode, v.reference, v.numero_recu, v.statut, v.canal, v.enregistre_par, v.motif_annulation,
+    `SELECT v.id, v.montant, v.mode, v.reference, v.numero_recu, v.statut, v.canal, COALESCE(u.email, v.enregistre_par) AS enregistre_par, v.motif_annulation,
             v.cloture_id, COALESCE(v.confirmed_at, v.created_at) AS date, v.annee_academique,
             e.nom, e.prenoms, e.matricule, e.filiere_nom, e.niveau,
             (SELECT COUNT(*) FROM finance_versements v2 WHERE v2.etudiant_id = v.etudiant_id AND v2.statut = 'reussi'
                AND v2.annee_academique = v.annee_academique
                AND (COALESCE(v2.confirmed_at, v2.created_at), v2.id) <= (COALESCE(v.confirmed_at, v.created_at), v.id)) AS rang
      FROM finance_versements v JOIN etudiants e ON e.id = v.etudiant_id
+     LEFT JOIN users u ON u.id::text = v.enregistre_par
      WHERE ${w.join(' AND ')} ORDER BY COALESCE(v.confirmed_at, v.created_at) DESC LIMIT 1000`, p);
   const ok = r.rows.filter((l) => l.statut === 'reussi');
   const parMode = {};
