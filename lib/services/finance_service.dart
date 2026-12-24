@@ -94,8 +94,12 @@ class FinanceService {
   static Future<Map<String, dynamic>> optionsInscription() => _appel('GET', '/inscription/options');
   static Future<Map<String, dynamic>> fraisInscription(String filiereId, String? niveau, {String? annee}) =>
       _appel('GET', '/inscription/frais', requete: _q({'filiere_id': filiereId, 'niveau': niveau, 'annee': annee}));
-  static Future<Map<String, dynamic>> inscrireAvecPaiement(Map<String, dynamic> etudiant, Map<String, dynamic> paiement) =>
-      _appel('POST', '/inscription', corps: {'etudiant': etudiant, 'paiement': paiement});
+  static Future<Map<String, dynamic>> inscrireAvecPaiement(Map<String, dynamic> etudiant, Map<String, dynamic> paiement, {Map<String, dynamic>? affectation}) =>
+      _appel('POST', '/inscription', corps: {'etudiant': etudiant, 'paiement': paiement, if (affectation != null) ...affectation});
+  static Future<Map<String, dynamic>> reinscriptionsHorsListe(String q) =>
+      _appel('GET', '/reinscriptions/hors-liste', requete: {'q': q});
+  static Future<Map<String, dynamic>> creerReinscriptionHorsListe(Map<String, dynamic> corps) =>
+      _appel('POST', '/reinscriptions/hors-liste', corps: corps);
 
   static Future<Map<String, dynamic>> inscriptionsResume(String? annee) =>
       _appel('GET', '/inscriptions/resume', requete: _q({'annee': annee}));
