@@ -9,7 +9,6 @@ import 'package:printing/printing.dart';
 import '../pages/finance_kit.dart';
 import '../pages/finance_ui.dart';
 import '../services/finance_service.dart';
-import 'admin_finances_caisse.dart';
 
 class FinanceCaissePage extends StatefulWidget {
   final String? annee;
@@ -25,7 +24,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
 
   // Formulaire
   String _type = 'recette';
-  String _categorie = 'etudiant';
+  String _categorie = 'location';
   String _mode = 'especes';
   DateTime _date = DateTime.now();
   final _montant = TextEditingController();
@@ -33,6 +32,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
   final _description = TextEditingController();
   bool _envoi = false;
   final _cleForm = GlobalKey();
+  final _defil = ScrollController();
 
   // Journal
   String _filtre = 'tout'; // tout | recette | depense
@@ -41,7 +41,6 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
   bool _toutVoir = false;
 
   static const _libRecette = {
-    'etudiant': "Paiement d'un étudiant",
     'location': 'Location',
     'vente': 'Vente',
     'don': 'Don',
@@ -66,8 +65,6 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
     if (!FinDroits.peut('caisse') && FinDroits.peut('depenses')) {
       _type = 'depense';
       _categorie = 'fournitures';
-    } else if (!FinDroits.peut('caisse')) {
-      _categorie = 'location';
     }
     _recharger();
   }
@@ -78,6 +75,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
     _reference.dispose();
     _description.dispose();
     _recherche.dispose();
+    _defil.dispose();
     super.dispose();
   }
 
@@ -128,14 +126,6 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
   Future<void> _choisirDate() async {
     final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now().add(const Duration(days: 366)));
     if (d != null) setState(() => _date = d);
-  }
-
-  Future<void> _ouvrirEncaissement() async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Encaissement et clôture de caisse')), body: const AdminFinancesCaisse())),
-    );
-    if (mounted) _recharger();
   }
 
   void _versLeFormulaire() {
@@ -330,7 +320,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
         final cote = Column(children: [_panneauRecentes(), const SizedBox(height: 14), _panneauActions()]);
         return RefreshIndicator(
           onRefresh: _recharger,
-          child: ListView(padding: EdgeInsets.all(c.maxWidth < 700 ? 12 : 22), children: [
+          child: ListView(controller: _defil, padding: EdgeInsets.all(c.maxWidth < 700 ? 12 : 22), children: [
             FkEntete(
               icone: Icons.account_balance_wallet_rounded,
               titre: 'Caisse & Journal',
@@ -372,7 +362,6 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
   Widget _panneauFormulaire() {
     final types = <String>[if (FinDroits.peut('caisse')) 'recette', if (FinDroits.peut('depenses')) 'depense'];
     final cats = _type == 'recette' ? _libRecette.keys.toList() : _libDepense.keys.toList();
-    final etudiant = _type == 'recette' && _categorie == 'etudiant';
     Widget champ(Widget w) => LayoutBuilder(builder: (c, b) => SizedBox(width: b.maxWidth >= 520 ? (b.maxWidth - 14) / 2 : b.maxWidth, child: w));
     return KeyedSubtree(
       key: _cleForm,
@@ -392,7 +381,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
                 texte: (v) => v == 'recette' ? 'Recette' : 'Dépense',
                 onChange: (v) => setState(() {
                   _type = v;
-                  _categorie = v == 'recette' ? 'etudiant' : 'fournitures';
+                  _categorie = v == 'recette' ? 'location' : 'fournitures';
                 }),
               )),
               l(FkSelect<String>(
@@ -403,21 +392,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
                 texte: (v) => (_type == 'recette' ? _libRecette[v] : _libDepense[v]) ?? v,
                 onChange: (v) => setState(() => _categorie = v),
               )),
-              if (etudiant)
-                SizedBox(
-                  width: b.maxWidth,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const FkInfo("Le paiement d'un étudiant s'enregistre depuis sa fiche : le reçu et sa situation sont mis à jour automatiquement."),
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: _ouvrirEncaissement,
-                      icon: const Icon(Icons.credit_card_rounded, size: 18),
-                      label: const Text("Encaisser un étudiant"),
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
-                    ),
-                  ]),
-                )
-              else ...[
+              ...[
                 l(FkChamp(libelle: 'Montant (FCFA)', requis: true, controller: _montant, type: TextInputType.number, suffixe: 'FCFA')),
                 if (_type == 'recette')
                   l(FkSelect<String>(libelle: 'Mode de paiement', valeur: _mode, options: kModes.keys.toList(), texte: (v) => kModes[v] ?? v, onChange: (v) => setState(() => _mode = v)))
@@ -444,7 +419,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
               ],
             ]);
           }),
-          if (!etudiant) ...[
+          ...[
             const SizedBox(height: 16),
             Center(
               child: FilledButton.icon(
@@ -638,7 +613,7 @@ class _FinanceCaissePageState extends State<FinanceCaissePage> {
             Row(children: [
               Expanded(child: FkTuile(icone: Icons.picture_as_pdf_rounded, libelle: 'Exporter PDF', couleur: finRouge, onTap: _partagerPdf)),
               const SizedBox(width: 10),
-              Expanded(child: FkTuile(icone: Icons.lock_clock_rounded, libelle: 'Encaissement et clôture', onTap: FinDroits.peut('caisse') ? _ouvrirEncaissement : null)),
+              Expanded(child: FkTuile(icone: Icons.account_balance_wallet_rounded, libelle: 'Voir le solde', onTap: () => _defil.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut))),
             ]),
           ]),
         ),
