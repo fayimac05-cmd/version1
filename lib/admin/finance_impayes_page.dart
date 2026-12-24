@@ -94,6 +94,7 @@ class _FinanceImpayesPageState extends State<FinanceImpayesPage> {
       if (x == 'notification') noms.add('Plateforme');
       if (x == 'sms') noms.add('SMS');
       if (x == 'whatsapp') noms.add('WhatsApp');
+      if (x == 'email') noms.add('E-mail');
     }
     return noms.isEmpty ? 'Plateforme' : noms.join(', ');
   }
@@ -149,7 +150,7 @@ class _FinanceImpayesPageState extends State<FinanceImpayesPage> {
         ),
       );
     } else {
-      finMessage(context, '${r['cibles']} relancé(s) · ${r['notifications']} notification(s) · ${r['sms']} SMS.');
+      finMessage(context, '${r['cibles']} relancé(s) · ${r['notifications']} notification(s) · ${r['sms']} SMS · ${r['emails'] ?? 0} e-mail(s).');
     }
     await _recharger();
   }
@@ -492,6 +493,8 @@ class _FinanceImpayesPageState extends State<FinanceImpayesPage> {
         _gros(Icons.chat_rounded, 'Envoyer un message WhatsApp', '(aux parents)', const Color(0xFF16A34A), () => _envoyer(['whatsapp'], 'Message WhatsApp aux parents')),
         const SizedBox(height: 10),
         _gros(Icons.sms_rounded, 'Envoyer un SMS', '(aux parents)', fkBleuVif, () => _envoyer(['sms'], 'SMS aux parents'), contour: true),
+        const SizedBox(height: 10),
+        _gros(Icons.email_rounded, 'Envoyer un e-mail', '(étudiant et parents)', fkBleuVif, () => _envoyer(['email'], 'E-mail à l\'étudiant et aux parents'), contour: true),
         const SizedBox(height: 8),
         Text(
           _sel.isEmpty ? 'Coche des étudiants dans la liste pour les relancer.' : '${_sel.length} étudiant(s) sélectionné(s).',
