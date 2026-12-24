@@ -1067,7 +1067,7 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
               info('Effectif', '${l.length} etudiant(s)'),
             ])),
             pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              info('Filieres', '${filieres.length}'),
+              if (filieres.length == 1) info('Filiere', filieres.first) else info('Filieres', '${filieres.length}'),
               pw.SizedBox(height: 4),
               info('Annee academique', '${widget.annee ?? ''}'.replaceAll('-', ' - ')),
               pw.SizedBox(height: 4),
