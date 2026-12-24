@@ -5,6 +5,7 @@
 //
 // Règle : un nouvel étudiant est inscrit ET son premier paiement est encaissé en même temps
 // (au minimum les frais d'inscription de la grille ; dérogation réservée au Responsable Finance).
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -49,6 +50,10 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
   bool _derogation = false;
   bool _envoi = false;
   String? _msgErreur;
+  // Affecté de l'État (nouvelle inscription)
+  bool _affecte = false;
+  final _quitNum = TextEditingController();
+  DateTime? _quitDate;
 
   // Réinscription
   List<Map<String, dynamic>> _reins = [];
@@ -61,6 +66,10 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
   bool _derogationR = false;
   bool _envoiR = false;
   String? _msgErreurR;
+  // Affecté de l'État (réinscription)
+  bool _affecteR = false;
+  final _quitNumR = TextEditingController();
+  DateTime? _quitDateR;
 
   // Liste
   List<Map<String, dynamic>> _liste = [];
@@ -87,7 +96,7 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
 
   @override
   void dispose() {
-    for (final c in [_montant, _reference, _observation, _motif, _montantR, _referenceR, _observationR, _motifR, _recherche]) {
+    for (final c in [_montant, _reference, _observation, _motif, _montantR, _referenceR, _observationR, _motifR, _recherche, _quitNum, _quitNumR]) {
       c.dispose();
     }
     super.dispose();
@@ -155,6 +164,70 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
 
   void _snack(String t, {bool erreur = false}) => finMessage(context, t, erreur: erreur);
 
+  // ── Affecté de l'État : quittance Campus Faso ───────────────
+  String _dateFrCourte(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  String? _verifierQuittance(TextEditingController num_, DateTime? date) {
+    if (num_.text.trim().length < 3) return 'Saisis le numéro de la quittance Campus Faso.';
+    if (date == null) return 'Indique la date de la quittance Campus Faso.';
+    return null;
+  }
+
+  Widget _blocAffecte({
+    required bool actif,
+    required ValueChanged<bool> onActif,
+    required TextEditingController numero,
+    required DateTime? date,
+    required ValueChanged<DateTime> onDate,
+  }) {
+    final droit = FinDroits.peut('remises');
+    if (!droit && !actif) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text("Affecté de l'État", style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: const Text("Aucun frais à payer. La quittance Campus Faso de l'année est exigée."),
+        value: actif,
+        onChanged: droit ? onActif : null,
+      ),
+      if (actif) ...[
+        const SizedBox(height: 4),
+        _deux(
+          FkChamp(libelle: 'N° de la quittance Campus Faso', requis: true, controller: numero),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const FkLibelle('Date de la quittance', requis: true),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: date ?? DateTime.now(),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now().add(const Duration(days: 1)),
+                );
+                if (d != null) onDate(d);
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: fkBordure)),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(date == null ? 'Choisir la date…' : _dateFrCourte(date),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: date == null ? finGris : finTexte)),
+                  ),
+                  const Icon(Icons.calendar_today_rounded, size: 18, color: fkBleuVif),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        const FkInfo("L'étudiant n'a plus d'impayé ni de relance. Une nouvelle quittance Campus Faso sera demandée chaque année, à sa réinscription."),
+      ],
+    ]);
+  }
+
   // ── Fiche du nouvel étudiant ────────────────────────────────
   Future<void> _ouvrirFiche() async {
     final r = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _FicheEtudiant(initial: _fiche));
@@ -176,6 +249,7 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
     if (_fiche == null) return "Renseigne la fiche de l'étudiant.";
     if (_filiere == null) return 'Choisis la filière.';
     if (_niveau == null) return 'Choisis le niveau.';
+    if (_affecte) return _verifierQuittance(_quitNum, _quitDate);
     final m = num.tryParse(_montant.text.trim()) ?? 0;
     if (['virement', 'cheque'].contains(_mode) && m > 0 && _reference.text.trim().isEmpty) {
       return _mode == 'cheque' ? 'Le numéro du chèque est obligatoire.' : 'La référence du virement est obligatoire.';
@@ -197,12 +271,14 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
       setState(() => _msgErreur = e);
       return;
     }
-    final m = num.tryParse(_montant.text.trim()) ?? 0;
+    final m = _affecte ? 0 : (num.tryParse(_montant.text.trim()) ?? 0);
     final ok = await finConfirmer(
       context,
       "Enregistrer l'inscription",
-      '${_nomComplet(_fiche!).toUpperCase()}\n${_filiere!['nom']} · $_niveau\nPremier paiement : ${fcfa(m)}${m < _fraisInsc ? "\n(Dérogation sur les frais d'inscription)" : ''}',
-      oui: 'Inscrire et encaisser',
+      _affecte
+          ? "${_nomComplet(_fiche!).toUpperCase()}\n${_filiere!['nom']} · $_niveau\nAffecté de l'État : aucun frais.\nQuittance Campus Faso n° ${_quitNum.text.trim()} du ${_dateFrCourte(_quitDate!)}"
+          : '${_nomComplet(_fiche!).toUpperCase()}\n${_filiere!['nom']} · $_niveau\nPremier paiement : ${fcfa(m)}${m < _fraisInsc ? "\n(Dérogation sur les frais d'inscription)" : ''}',
+      oui: _affecte ? "Inscrire l'affecté" : 'Inscrire et encaisser',
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -223,9 +299,10 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
         'reference': _reference.text.trim(),
         'annee': annee,
         'note': _observation.text.trim(),
-        'derogation': _derogation && m < _fraisInsc,
+        'derogation': !_affecte && _derogation && m < _fraisInsc,
         'motif_derogation': _motif.text.trim(),
       },
+      affectation: _affecte ? {'affecte': true, 'quittance': {'numero': _quitNum.text.trim(), 'date': dateIso(_quitDate!)}} : null,
     );
     if (!mounted) return;
     setState(() => _envoi = false);
@@ -237,7 +314,8 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
       titre: 'Étudiant inscrit',
       lignes: [
         'Matricule : ${r['matricule']}',
-        'Montant encaissé : ${fcfa(r['montant_paye'])}',
+        if (r['affecte'] == true) "Affecté de l'État : quittance Campus Faso enregistrée, aucun frais."
+        else 'Montant encaissé : ${fcfa(r['montant_paye'])}',
         if (r['numero_recu'] != null) 'Reçu n° ${r['numero_recu']}',
         if (r['derogation'] == true) "Dérogation sur les frais d'inscription enregistrée.",
         "L'étudiant reçoit son matricule pour activer son compte.",
@@ -251,8 +329,10 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
       _fraisInsc = 0;
       _fraisSco = 0;
       _derogation = false;
+      _affecte = false;
+      _quitDate = null;
       _mode = 'especes';
-      for (final c in [_montant, _reference, _observation, _motif]) {
+      for (final c in [_montant, _reference, _observation, _motif, _quitNum]) {
         c.clear();
       }
     });
@@ -283,11 +363,21 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
     _selectionnerReins(r);
   }
 
+  Future<void> _horsListe() async {
+    final r = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => const _DialogHorsListe());
+    if (r == null || !mounted) return;
+    _selectionnerReins(r);
+    await _tout();
+  }
+
   void _selectionnerReins(Map<String, dynamic> r) {
     setState(() {
       _reinsChoisie = r;
       _derogationR = false;
       _msgErreurR = null;
+      _affecteR = r['affecte'] == true;
+      _quitNumR.clear();
+      _quitDateR = null;
       final prevu = r['montant_prevu'];
       _montantR.text = prevu == null ? '' : '${finNum(prevu).round()}';
       _onglet = 1;
@@ -301,9 +391,11 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
       return;
     }
     final prevu = finNum(r['montant_prevu']);
-    final m = num.tryParse(_montantR.text.trim()) ?? 0;
+    final m = _affecteR ? 0 : (num.tryParse(_montantR.text.trim()) ?? 0);
     String? e;
-    if (['virement', 'cheque'].contains(_modeR) && m > 0 && _referenceR.text.trim().isEmpty) {
+    if (_affecteR) {
+      e = _verifierQuittance(_quitNumR, _quitDateR);
+    } else if (['virement', 'cheque'].contains(_modeR) && m > 0 && _referenceR.text.trim().isEmpty) {
       e = _modeR == 'cheque' ? 'Le numéro du chèque est obligatoire.' : 'La référence du virement est obligatoire.';
     } else if (m < prevu) {
       if (!_derogationR) {
@@ -319,8 +411,10 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
     final ok = await finConfirmer(
       context,
       'Valider la réinscription',
-      '${_nomComplet(r).toUpperCase()}\n${r['niveau_precedent'] ?? '?'} → ${r['niveau_cible']}\nMontant encaissé : ${fcfa(m)}',
-      oui: 'Valider et encaisser',
+      _affecteR
+          ? "${_nomComplet(r).toUpperCase()}\n${r['niveau_precedent'] ?? '?'} → ${r['niveau_cible']}\nAffecté de l'État : aucun frais.\nQuittance Campus Faso n° ${_quitNumR.text.trim()} du ${_dateFrCourte(_quitDateR!)}"
+          : '${_nomComplet(r).toUpperCase()}\n${r['niveau_precedent'] ?? '?'} → ${r['niveau_cible']}\nMontant encaissé : ${fcfa(m)}',
+      oui: _affecteR ? 'Valider la réinscription' : 'Valider et encaisser',
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -333,8 +427,9 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
       'reference': _referenceR.text.trim(),
       'annee': widget.annee,
       'note': _observationR.text.trim(),
-      'derogation': _derogationR && m < prevu,
+      'derogation': !_affecteR && _derogationR && m < prevu,
       'motif_derogation': _motifR.text.trim(),
+      if (_affecteR) ...{'affecte': true, 'quittance_numero': _quitNumR.text.trim(), 'quittance_date': dateIso(_quitDateR!)},
     });
     if (!mounted) return;
     setState(() => _envoiR = false);
@@ -344,14 +439,17 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
     }
     await _succes(titre: 'Réinscription validée', lignes: [
       '${res['message'] ?? ''}',
-      'Montant encaissé : ${fcfa(res['montant_paye'])}',
+      if (res['quittance'] != null) 'Quittance Campus Faso n° ${res['quittance']} enregistrée. Aucun frais.'
+      else 'Montant encaissé : ${fcfa(res['montant_paye'])}',
       if (res['numero_recu'] != null) 'Reçu n° ${res['numero_recu']}',
     ]);
     if (!mounted) return;
     setState(() {
       _reinsChoisie = null;
       _derogationR = false;
-      for (final c in [_montantR, _referenceR, _observationR, _motifR]) {
+      _affecteR = false;
+      _quitDateR = null;
+      for (final c in [_montantR, _referenceR, _observationR, _motifR, _quitNumR]) {
         c.clear();
       }
     });
@@ -568,6 +666,14 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
           FkChamp(libelle: 'Frais de scolarité', valeur: _fraisSco > 0 ? fcfa(_fraisSco) : '—'),
         ),
         const SizedBox(height: 12),
+        _blocAffecte(
+          actif: _affecte,
+          onActif: (v) => setState(() => _affecte = v),
+          numero: _quitNum,
+          date: _quitDate,
+          onDate: (d) => setState(() => _quitDate = d),
+        ),
+        if (!_affecte) ...[
         _deux(
           FkSelect<String>(
             libelle: 'Mode de paiement',
@@ -602,6 +708,7 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
           else
             const Text("Seul le Responsable Finance peut accorder une dérogation.", style: TextStyle(color: finOrange, fontSize: 13)),
           if (_derogation) FkChamp(libelle: 'Motif de la dérogation', requis: true, controller: _motif),
+        ],
         ],
         const SizedBox(height: 12),
         FkChamp(libelle: 'Observation (optionnel)', controller: _observation, lignes: 2, indice: 'Ajouter une remarque…'),
@@ -660,9 +767,9 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
             fkCell(_nomComplet(l[i]).toUpperCase(), gras: true),
             fkCell('${l[i]['filiere_nom'] ?? ''}${l[i]['niveau'] == null ? '' : ' / ${l[i]['niveau']}'}'),
             fkCell(l[i]['type'] == 'reinscription' ? 'Réinscription' : 'Nouvelle'),
-            fkCell(fcfa(l[i]['montant_verse'])),
+            fkCell(l[i]['quittance'] != null ? "Affecté · quittance ${l[i]['quittance']}" : fcfa(l[i]['montant_verse'])),
             fkCell(dateFr(l[i]['created_at'])),
-            l[i]['statut'] == 'payee' ? FkEtiquette.vert('Payée') : FkEtiquette.orange('En attente'),
+            l[i]['statut'] == 'payee' ? FkEtiquette.vert(l[i]['quittance'] != null ? 'Quittance' : 'Payée') : FkEtiquette.orange('En attente'),
           ],
       ],
     );
@@ -797,6 +904,14 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
               ]),
             ),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _horsListe,
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+              label: const Text('Étudiant hors liste', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
         ]),
         const SizedBox(height: 12),
         _deux(
@@ -808,18 +923,29 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
         ),
         const SizedBox(height: 12),
         _deux(
-          FkChamp(libelle: 'Frais de réinscription', valeur: r == null ? '—' : (prevu > 0 ? fcfa(prevu) : 'Non défini')),
-          FkSelect<String>(
-            libelle: 'Mode de paiement',
-            requis: true,
-            valeur: _modeR,
-            options: FinParams.modes(kModes.keys),
-            texte: (v) => kModes[v] ?? v,
-            icone: Icons.account_balance_wallet_rounded,
-            onChange: (v) => setState(() => _modeR = v),
-          ),
+          FkChamp(libelle: 'Frais de réinscription', valeur: r == null ? '—' : (_affecteR ? "Aucun (affecté de l'État)" : (prevu > 0 ? fcfa(prevu) : 'Non défini'))),
+          _affecteR
+              ? const SizedBox.shrink()
+              : FkSelect<String>(
+                  libelle: 'Mode de paiement',
+                  requis: true,
+                  valeur: _modeR,
+                  options: FinParams.modes(kModes.keys),
+                  texte: (v) => kModes[v] ?? v,
+                  icone: Icons.account_balance_wallet_rounded,
+                  onChange: (v) => setState(() => _modeR = v),
+                ),
         ),
         const SizedBox(height: 12),
+        if (r != null)
+          _blocAffecte(
+            actif: _affecteR,
+            onActif: (v) => setState(() => _affecteR = v),
+            numero: _quitNumR,
+            date: _quitDateR,
+            onDate: (d) => setState(() => _quitDateR = d),
+          ),
+        if (!_affecteR) ...[
         FkChamp(libelle: 'Montant versé', requis: true, controller: _montantR, type: TextInputType.number, suffixe: 'FCFA', onChanged: (_) => setState(() {})),
         if (['virement', 'cheque'].contains(_modeR)) ...[
           const SizedBox(height: 12),
@@ -837,6 +963,7 @@ class _FinanceInscriptionsPageState extends State<FinanceInscriptionsPage> {
           else
             const Text('Seul le Responsable Finance peut accorder une dérogation.', style: TextStyle(color: finOrange, fontSize: 13)),
           if (_derogationR) FkChamp(libelle: 'Motif de la dérogation', requis: true, controller: _motifR),
+        ],
         ],
         const SizedBox(height: 12),
         FkChamp(libelle: 'Observation (optionnel)', controller: _observationR, lignes: 2, indice: 'Ajouter une remarque…'),
@@ -1430,6 +1557,149 @@ class _ChoixReinscriptionState extends State<_ChoixReinscription> {
         ]),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer'))],
+    );
+  }
+}
+
+
+// ═════════════════════════════════════════════════════════════
+// Étudiant hors liste : recherche, choix du niveau, création de la réinscription
+// ═════════════════════════════════════════════════════════════
+class _DialogHorsListe extends StatefulWidget {
+  const _DialogHorsListe();
+  @override
+  State<_DialogHorsListe> createState() => _DialogHorsListeState();
+}
+
+class _DialogHorsListeState extends State<_DialogHorsListe> {
+  final _q = TextEditingController();
+  Timer? _delai;
+  List<Map<String, dynamic>> _res = [];
+  List<String> _niveaux = ['Licence 1', 'Licence 2', 'Licence 3', 'Master 1', 'Master 2'];
+  bool _cherche = false;
+  bool _envoi = false;
+  Map<String, dynamic>? _choisi;
+  String? _niveau;
+  String? _erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    _chercher();
+  }
+
+  @override
+  void dispose() {
+    _delai?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _surSaisie(String _) {
+    _delai?.cancel();
+    _delai = Timer(const Duration(milliseconds: 450), _chercher);
+  }
+
+  Future<void> _chercher() async {
+    setState(() => _cherche = true);
+    final r = await FinanceService.reinscriptionsHorsListe(_q.text.trim());
+    if (!mounted) return;
+    setState(() {
+      _cherche = false;
+      if (r['success'] == true) {
+        _res = ((r['liste'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        final n = ((r['niveaux'] as List?) ?? const []).map((e) => '$e').toList();
+        if (n.isNotEmpty) _niveaux = n;
+        _erreur = null;
+      } else {
+        _erreur = '${r['message'] ?? 'Recherche impossible.'}';
+      }
+    });
+  }
+
+  Future<void> _creer() async {
+    if (_choisi == null || _niveau == null) return;
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
+    final r = await FinanceService.creerReinscriptionHorsListe({'etudiant_id': _choisi!['id'], 'niveau_cible': _niveau});
+    if (!mounted) return;
+    if (r['success'] == true) {
+      Navigator.pop(context, Map<String, dynamic>.from(r['reinscription'] as Map));
+    } else {
+      setState(() {
+        _envoi = false;
+        _erreur = '${r['message'] ?? 'Création impossible.'}';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _choisi;
+    return AlertDialog(
+      title: Text(c == null ? 'Étudiant hors liste' : 'Niveau de destination'),
+      content: SizedBox(
+        width: 480,
+        height: 430,
+        child: c == null
+            ? Column(children: [
+                const Text("Étudiants sans réinscription préparée cette année. Cherche par nom ou matricule.", style: TextStyle(fontSize: 12.5, color: finGris)),
+                const SizedBox(height: 8),
+                TextField(controller: _q, autofocus: true, onChanged: _surSaisie, decoration: fkDeco(indice: 'Nom ou matricule (2 lettres minimum)…', icone: Icons.search_rounded)),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: _cherche
+                      ? const Center(child: CircularProgressIndicator())
+                      : _res.isEmpty
+                          ? Center(child: Text(_q.text.trim().length < 2 ? 'Tape au moins 2 lettres.' : 'Aucun étudiant trouvé.', style: const TextStyle(color: finGris)))
+                          : ListView.builder(
+                              itemCount: _res.length,
+                              itemBuilder: (_, i) {
+                                final e = _res[i];
+                                return ListTile(
+                                  dense: true,
+                                  title: Text('${e['nom'] ?? ''} ${e['prenoms'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  subtitle: Text('${e['matricule']} · ${e['filiere_nom'] ?? '—'} · ${e['niveau'] ?? '?'}'),
+                                  trailing: e['affecte'] == true ? FkEtiquette.bleu("Affecté") : null,
+                                  onTap: () => setState(() {
+                                    _choisi = e;
+                                    _niveau = null;
+                                    _erreur = null;
+                                  }),
+                                );
+                              },
+                            ),
+                ),
+                if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_erreur!, style: const TextStyle(color: finRouge, fontWeight: FontWeight.w700))),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${c['nom'] ?? ''} ${c['prenoms'] ?? ''}'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text('${c['matricule']} · ${c['filiere_nom'] ?? '—'} · niveau actuel : ${c['niveau'] ?? '?'}', style: const TextStyle(color: finGris, fontSize: 12.5)),
+                const SizedBox(height: 16),
+                FkSelect<String>(
+                  libelle: "Réinscrire en",
+                  requis: true,
+                  valeur: _niveau,
+                  options: _niveaux,
+                  texte: (v) => v,
+                  onChange: (v) => setState(() => _niveau = v),
+                ),
+                const SizedBox(height: 8),
+                const Text("Même niveau que l'actuel : redoublement. Niveau supérieur : passage.", style: TextStyle(fontSize: 12, color: finGris)),
+                if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_erreur!, style: const TextStyle(color: finRouge, fontWeight: FontWeight.w700))),
+              ]),
+      ),
+      actions: [
+        if (c != null) TextButton(onPressed: _envoi ? null : () => setState(() => _choisi = null), child: const Text('Retour')),
+        TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Fermer')),
+        if (c != null)
+          FilledButton(
+            onPressed: (_niveau == null || _envoi) ? null : _creer,
+            child: Text(_envoi ? 'Création…' : 'Continuer'),
+          ),
+      ],
     );
   }
 }
