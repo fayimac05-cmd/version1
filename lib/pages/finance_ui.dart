@@ -255,6 +255,7 @@ Future<void> ouvrirRecu(BuildContext context, dynamic versementId) async {
   final original = recu['original'] != false;
   final dup = finNum(recu['duplicata_numero']).round();
   final caissier = '${recu['caissier'] ?? ''}'.trim();
+  final imprimePar = '${recu['imprime_par'] ?? ''}'.trim();
   final doc = pw.Document();
 
   pw.Widget ligne(String k, String v) => pw.Padding(
@@ -336,7 +337,8 @@ Future<void> ouvrirRecu(BuildContext context, dynamic versementId) async {
       ligne('Total a payer', fcfa(recu['net_a_payer'])),
       ligne('Total verse a ce jour', fcfa(recu['total_paye'])),
       ligne('Reste a payer', fcfa(recu['reste'])),
-      if (caissier.isNotEmpty) ligne('Recu par (caisse)', caissier),
+      if (caissier.isNotEmpty) ligne('Encaisse par', caissier),
+      if (imprimePar.isNotEmpty) ligne('Imprime par', imprimePar),
       pw.Spacer(),
       pw.Row(children: [
         cadreSignature('Le parent / l\'etudiant'),
