@@ -213,13 +213,32 @@ class _AdminCantineState extends State<AdminCantine> {
       _snack('Choisissez un autre jour que celui affiché.', erreur: true);
       return;
     }
+    var publierApres = false;
     final choix = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Reprendre ce menu ?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-        content: Text("Les plats du ${_dateCourte(src)} seront copiés vers le ${_dateLongue}. "
-            "Rien n'est publié : vous pourrez les vérifier avant."),
+        content: StatefulBuilder(
+          builder: (ctx, setD) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Les plats du ${_dateCourte(src)} seront copiés vers le $_dateLongue."),
+              const SizedBox(height: 6),
+              CheckboxListTile(
+                value: publierApres,
+                onChanged: (v) => setD(() => publierApres = v ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: _bleu,
+                dense: true,
+                title: const Text('Publier aussi tout de suite', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                subtitle: const Text('Les étudiants sont prévenus. Sinon, vous vérifiez avant de publier.', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
           OutlinedButton(onPressed: () => Navigator.pop(ctx, 'repas'), child: Text(_libelleRepas)),
@@ -239,10 +258,36 @@ class _AdminCantineState extends State<AdminCantine> {
       _reprise = false;
       if (r['success'] == true) _plats.addAll(List<CantinePlat>.from(r['plats'] as List));
     });
-    if (r['success'] == true) {
-      _snack(r['message'] as String? ?? 'Menu repris.');
-    } else {
+    if (r['success'] != true) {
       _snack(r['error'] as String? ?? 'Erreur.', erreur: true);
+      return;
+    }
+    if (!publierApres) {
+      _snack(r['message'] as String? ?? 'Menu repris.');
+      return;
+    }
+    final aPublier = <String>{
+      if (choix == 'repas') _repas,
+      for (final p in List<CantinePlat>.from(r['plats'] as List)) p.repas,
+    };
+    setState(() => _publication = true);
+    var publies = 0;
+    String? erreurPub;
+    for (final rp in aPublier) {
+      final pr = await CantineService.publier(_dateIso, rp);
+      if (pr['success'] == true) {
+        publies++;
+        if (mounted) setState(() => _publie[rp] = true);
+      } else {
+        erreurPub = pr['error'] as String?;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _publication = false);
+    if (erreurPub != null) {
+      _snack('Plats repris, mais publication incomplète : $erreurPub', erreur: true);
+    } else {
+      _snack('Menu repris et publié ($publies repas).');
     }
   }
 
